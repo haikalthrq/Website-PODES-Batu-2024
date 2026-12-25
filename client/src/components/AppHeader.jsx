@@ -103,11 +103,9 @@ export default function AppHeader({
           >
             <Box
               component="img"
-              src="/bps-logo.svg"
-              alt={`Logo PODES ${REGION.name}`}
-              width={36}
-              height={36}
-              sx={{ display: 'block', flexShrink: 0 }}
+              src="/Logo-BPS.png"
+              alt={`Logo ${REGION.source}`}
+              sx={{ height: 36, width: 'auto', display: 'block', flexShrink: 0, objectFit: 'contain' }}
             />
             <Box>
               <Typography

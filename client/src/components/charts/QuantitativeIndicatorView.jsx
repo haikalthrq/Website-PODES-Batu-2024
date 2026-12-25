@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Box, Grid, Typography, Chip, Stack, Paper } from '@mui/material';
+import { Box, Grid, Typography, Chip, Stack, Paper, Alert } from '@mui/material';
 import {
   BarChart,
   Bar,
@@ -75,7 +75,7 @@ function RankingTooltip({ active, payload, labelUnit }) {
   );
 }
 
-function DistrictTooltip({ active, payload, labelUnit }) {
+function DistrictTooltip({ active, payload, labelUnit, isIndex = false }) {
   if (!active || !payload?.length) return null;
   const row = payload[0].payload;
   return (
@@ -91,12 +91,25 @@ function DistrictTooltip({ active, payload, labelUnit }) {
       <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
         Kec. {row.kecamatan}
       </Typography>
-      <Typography variant="caption" display="block" color="text.secondary" className="tabular-nums">
-        Total: <strong>{formatNumberID(row.total)} {labelUnit || ''}</strong>
-      </Typography>
-      <Typography variant="caption" display="block" color="text.secondary" className="tabular-nums">
-        Rata-rata: <strong>{formatNumberID(row.average)}</strong> ({row.villages} desa)
-      </Typography>
+      {isIndex ? (
+        <>
+          <Typography variant="caption" display="block" color="text.secondary" className="tabular-nums">
+            Rata-rata: <strong>{formatNumberID(row.average, 2)} {labelUnit || ''}</strong>
+          </Typography>
+          <Typography variant="caption" display="block" color="text.secondary" className="tabular-nums">
+            Desa terdata: <strong>{row.validVillages}</strong> dari {row.villages} wilayah
+          </Typography>
+        </>
+      ) : (
+        <>
+          <Typography variant="caption" display="block" color="text.secondary" className="tabular-nums">
+            Total: <strong>{formatNumberID(row.total)} {labelUnit || ''}</strong>
+          </Typography>
+          <Typography variant="caption" display="block" color="text.secondary" className="tabular-nums">
+            Rata-rata: <strong>{formatNumberID(row.average)}</strong> ({row.validVillages} desa)
+          </Typography>
+        </>
+      )}
     </Box>
   );
 }
@@ -107,11 +120,15 @@ export default function QuantitativeIndicatorView({ indicator, dataset = [] }) {
     [dataset, indicator]
   );
 
+  const isIndex = indicator?.aggregation === 'average';
+  const decimals = indicator?.decimals ?? 0;
+  const hasDecimals = decimals > 0;
   const topRows = useMemo(() => stats.ranking.slice(0, 12), [stats.ranking]);
   const xDomainMax = useMemo(() => {
     if (stats.max <= 0) return 1;
+    if (hasDecimals) return Math.ceil(stats.max * 1.15);
     return stats.max <= 3 ? stats.max + 1 : Math.ceil(stats.max * 1.15);
-  }, [stats.max]);
+  }, [stats.max, hasDecimals]);
 
   if (!dataset.length) {
     return (
@@ -121,44 +138,94 @@ export default function QuantitativeIndicatorView({ indicator, dataset = [] }) {
     );
   }
 
+  if (stats.validCount === 0) {
+    return (
+      <Alert severity="info">
+        Data <strong>{indicator.label}</strong> tidak tersedia untuk wilayah terpilih
+        {isIndex ? ' (wilayah berstatus Kelurahan tidak dihitung Indeks Kesulitan Geografis oleh BPS).' : '.'}
+      </Alert>
+    );
+  }
+
   const unit = indicator?.unit || '';
   const chartHeight = Math.max(260, topRows.length * 32 + 32);
+  const districtDataKey = isIndex ? 'average' : 'total';
+  const districtChartRows = isIndex
+    ? stats.byDistrict.filter((d) => d.validVillages > 0)
+    : stats.byDistrict;
 
   return (
     <Stack spacing={3}>
+      {isIndex && stats.missingCount > 0 && (
+        <Alert severity="info" sx={{ py: 0.5 }}>
+          Skor <strong>{indicator.label}</strong> tersedia untuk <strong>{stats.validCount} desa</strong> ({stats.missingCount} kelurahan tidak dihitung IKG). Semakin tinggi nilai IKG, semakin tinggi tingkat kesulitan geografis.
+        </Alert>
+      )}
+
       {/* KPI Stat Strip */}
       <Grid container spacing={2}>
         <Grid size={{ xs: 6, md: 3 }}>
-          <MetricBox
-            label={`Total ${indicator.label}`}
-            value={formatNumberID(stats.total)}
-            sub={unit ? `Akumulasi (${unit})` : `${stats.count} desa`}
-            accent={BRAND_TOKENS.primary}
-          />
+          {isIndex ? (
+            <MetricBox
+              label={`Rata-rata ${indicator.label}`}
+              value={formatNumberID(stats.average, decimals)}
+              sub={`Dari ${stats.validCount} desa terdata`}
+              accent={BRAND_TOKENS.primary}
+            />
+          ) : (
+            <MetricBox
+              label={`Total ${indicator.label}`}
+              value={formatNumberID(stats.total)}
+              sub={unit ? `Akumulasi (${unit})` : `${stats.validCount} desa`}
+              accent={BRAND_TOKENS.primary}
+            />
+          )}
         </Grid>
         <Grid size={{ xs: 6, md: 3 }}>
           <MetricBox
             label="Tertinggi"
-            value={formatNumberID(stats.max)}
+            value={formatNumberID(stats.max, decimals)}
             sub={stats.topVillage ? `${stats.topVillage.desa} (${stats.topVillage.kecamatan})` : '-'}
-            accent={BRAND_TOKENS.secondary}
+            accent={indicator.polarity === 'negative' ? '#dc2626' : BRAND_TOKENS.secondary}
           />
         </Grid>
         <Grid size={{ xs: 6, md: 3 }}>
-          <MetricBox
-            label="Rata-rata per Desa"
-            value={formatNumberID(stats.average)}
-            sub={`Min: ${formatNumberID(stats.min)} · Non-nol min: ${formatNumberID(stats.nonZeroMin)}`}
-            accent="#2563eb"
-          />
+          {isIndex ? (
+            <MetricBox
+              label="Terendah"
+              value={formatNumberID(stats.min, decimals)}
+              sub={stats.lowestVillage ? `${stats.lowestVillage.desa} (${stats.lowestVillage.kecamatan})` : '-'}
+              accent="#059669"
+            />
+          ) : (
+            <MetricBox
+              label="Rata-rata per Desa"
+              value={formatNumberID(stats.average)}
+              sub={`Min: ${formatNumberID(stats.min)} · Non-nol min: ${formatNumberID(stats.nonZeroMin)}`}
+              accent="#2563eb"
+            />
+          )}
         </Grid>
         <Grid size={{ xs: 6, md: 3 }}>
-          <MetricBox
-            label="Cakupan Ketersediaan"
-            value={formatPercentID(stats.coveragePct)}
-            sub={`${stats.withFacility} dari ${stats.count} desa (> 0)`}
-            accent={indicator.polarity === 'negative' ? '#dc2626' : '#059669'}
-          />
+          {isIndex ? (
+            <MetricBox
+              label="Cakupan Data IKG"
+              value={`${stats.validCount}/${stats.count}`}
+              sub={
+                stats.missingCount > 0
+                  ? `${stats.missingCount} kelurahan N/A (${formatPercentID(stats.coveragePct)})`
+                  : 'Seluruh wilayah terdata'
+              }
+              accent="#b45309"
+            />
+          ) : (
+            <MetricBox
+              label="Cakupan Ketersediaan"
+              value={formatPercentID(stats.coveragePct)}
+              sub={`${stats.withFacility} dari ${stats.validCount} desa (> 0)`}
+              accent={indicator.polarity === 'negative' ? '#dc2626' : '#059669'}
+            />
+          )}
         </Grid>
       </Grid>
 
@@ -167,7 +234,7 @@ export default function QuantitativeIndicatorView({ indicator, dataset = [] }) {
         <Grid size={{ xs: 12, lg: 7 }}>
           <ChartCard
             title={`Peringkat Desa — ${indicator.label}`}
-            subtitle={`Menampilkan ${topRows.length} teratas dari ${stats.count} desa/kelurahan`}
+            subtitle={`Menampilkan ${topRows.length} teratas dari ${stats.validCount} desa terdata`}
             downloadFilename={`ranking-${indicator.key}`}
           >
             <ResponsiveChartBox height={chartHeight}>
@@ -177,14 +244,14 @@ export default function QuantitativeIndicatorView({ indicator, dataset = [] }) {
                   height={h}
                   data={topRows}
                   layout="vertical"
-                  margin={{ top: 4, right: 28, left: 8, bottom: 4 }}
+                  margin={{ top: 4, right: hasDecimals ? 44 : 28, left: 8, bottom: 4 }}
                   barCategoryGap="24%"
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke={BRAND_TOKENS.border} horizontal={false} />
                   <XAxis
                     type="number"
                     domain={[0, xDomainMax]}
-                    allowDecimals={false}
+                    allowDecimals={hasDecimals}
                     tick={{ fontSize: 11, fill: BRAND_TOKENS.textSecondary }}
                     axisLine={{ stroke: BRAND_TOKENS.border }}
                     tickLine={false}
@@ -203,6 +270,7 @@ export default function QuantitativeIndicatorView({ indicator, dataset = [] }) {
                     <LabelList
                       dataKey="value"
                       position="right"
+                      formatter={(val) => formatNumberID(val, decimals)}
                       style={{ fontSize: 11, fontWeight: 600, fill: BRAND_TOKENS.textSecondary }}
                     />
                     {topRows.map((entry, idx) => (
@@ -221,8 +289,12 @@ export default function QuantitativeIndicatorView({ indicator, dataset = [] }) {
 
         <Grid size={{ xs: 12, lg: 5 }}>
           <ChartCard
-            title="Distribusi per Kecamatan & Keberadaan"
-            subtitle={`Agregasi total ${indicator.label.toLowerCase()} per wilayah`}
+            title={isIndex ? 'Rata-rata per Kecamatan & Cakupan' : 'Distribusi per Kecamatan & Keberadaan'}
+            subtitle={
+              isIndex
+                ? `Rata-rata skor ${indicator.label.toLowerCase()} pada desa terdata per kecamatan`
+                : `Agregasi total ${indicator.label.toLowerCase()} per wilayah`
+            }
             downloadFilename={`distribusi-${indicator.key}`}
             footer={
               <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
@@ -230,7 +302,7 @@ export default function QuantitativeIndicatorView({ indicator, dataset = [] }) {
                   <Chip
                     key={item.category}
                     size="small"
-                    label={`${item.category}: ${item.value} desa (${formatPercentID(item.percentage)})`}
+                    label={`${item.category}: ${item.value} wilayah (${formatPercentID(item.percentage)})`}
                     sx={{
                       bgcolor: `${item.color}16`,
                       color: item.color,
@@ -247,8 +319,8 @@ export default function QuantitativeIndicatorView({ indicator, dataset = [] }) {
                 <BarChart
                   width={w}
                   height={h}
-                  data={stats.byDistrict}
-                  margin={{ top: 20, right: 16, left: -12, bottom: 8 }}
+                  data={districtChartRows}
+                  margin={{ top: 22, right: 16, left: -12, bottom: 8 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke={BRAND_TOKENS.border} vertical={false} />
                   <XAxis
@@ -258,16 +330,17 @@ export default function QuantitativeIndicatorView({ indicator, dataset = [] }) {
                     tickLine={false}
                   />
                   <YAxis
-                    allowDecimals={false}
+                    allowDecimals={hasDecimals}
                     tick={{ fontSize: 11, fill: BRAND_TOKENS.textSecondary }}
                     axisLine={false}
                     tickLine={false}
                   />
-                  <Tooltip content={<DistrictTooltip labelUnit={unit} />} />
-                  <Bar dataKey="total" fill={BRAND_TOKENS.secondary} radius={[6, 6, 0, 0]} maxBarSize={56}>
+                  <Tooltip content={<DistrictTooltip labelUnit={unit} isIndex={isIndex} />} />
+                  <Bar dataKey={districtDataKey} fill={BRAND_TOKENS.secondary} radius={[6, 6, 0, 0]} maxBarSize={56}>
                     <LabelList
-                      dataKey="total"
+                      dataKey={districtDataKey}
                       position="top"
+                      formatter={(val) => formatNumberID(val, decimals)}
                       style={{ fontSize: 12, fontWeight: 700, fill: BRAND_TOKENS.textPrimary }}
                     />
                   </Bar>

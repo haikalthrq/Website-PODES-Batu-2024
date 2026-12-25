@@ -4,23 +4,23 @@ Portal web interaktif untuk analisis, perbandingan antar wilayah, dan pemetaan g
 
 ## Fitur Utama
 
-- **Beranda Analitik Langsung**: Ringkasan data real-time Kota Batu (24 desa/kelurahan di 3 kecamatan), grafik sebaran fasilitas per kecamatan, dan pintasan langsung per kategori maupun kecamatan.
-- **Analisis Indikator Terpadu**: Satu mesin visualisasi generik berbasis katalog tunggal (`shared/podesCatalog.json`) yang menangani indikator **kuantitatif** maupun **kualitatif** secara seragam (peringkat desa, distribusi per kecamatan, proporsi kategori, statistik kunci, rincian desa, serta unduh grafik PNG/JPG).
+- **Beranda Analitik Langsung**: Ringkasan data real-time Kota Batu (24 desa/kelurahan di 3 kecamatan), grafik sebaran fasilitas per kecamatan, dan pintasan langsung untuk 5 kategori (Pendidikan, Kesehatan, Infrastruktur & Konektivitas, Lingkungan & Kebencanaan, dan Indeks Kesulitan Geografis/IKG).
+- **Analisis Indikator Terpadu**: Satu mesin visualisasi generik berbasis katalog tunggal (`shared/podesCatalog.json`) yang menangani indikator **kuantitatif** (akumulasi maupun indeks rata-rata seperti IKG dengan null-safety untuk 5 kelurahan) dan **kualitatif** secara seragam (peringkat desa, distribusi per kecamatan, proporsi kategori, statistik kunci, rincian desa, serta unduh grafik PNG/JPG).
 - **Perbandingan Antar Desa**: Bandingkan hingga 5 desa dan 2–5 indikator secara berdampingan (grafik batang berkelompok untuk indikator kuantitatif + matriks perbandingan lengkap dengan ekspor CSV).
 - **Tabel Data Lengkap**: Pencarian instan desa/kecamatan, pengurutan 3-tahap per kolom, header & kolom desa sticky, aksesibilitas keyboard, dan ekspor CSV siap buka di Microsoft Excel (UTF-8 BOM).
-- **Peta Geospasial Choropleth**: Visualisasi interaktif 31 indikator pada poligon 24 desa/kelurahan dengan batas wilayah otomatis, skala warna dinamis sadar-polaritas, legenda otomatis, tooltip hover, dan panel detail desa saat diklik.
+- **Peta Geospasial Choropleth**: Visualisasi interaktif 36 indikator (termasuk 4 indikator IKG dan Total Fasilitas Pendidikan) pada poligon 24 desa/kelurahan dengan batas wilayah otomatis, skala warna dinamis sadar-polaritas, legenda otomatis (membedakan nilai `0` vs `N/A`), tooltip hover, dan panel detail desa saat diklik.
 
 ## Arsitektur & Struktur Project
 
 ```text
 Website-PODES-Batu-2024/
 ├── shared/
-│   ├── podesCatalog.json         # Single source of truth: wilayah, kategori, 31 indikator, polaritas
-│   └── podesEngine.js            # Engine filter, KPI, ranking, perbandingan & metadata bersama
+│   ├── podesCatalog.json         # Single source of truth: wilayah, 5 kategori, 36 indikator, polaritas
+│   └── podesEngine.js            # Engine filter, KPI null-safe, ranking, perbandingan & metadata bersama
 ├── server/                       # Backend Express.js (port 5001)
 │   ├── controllers/villageController.js
 │   ├── routes/villages.js
-│   ├── data/                     # Dataset PODES 2024 JSON, GeoJSON, dan CSV mentah
+│   ├── data/                     # Dataset PODES 2024 JSON (43 field + IKG), GeoJSON, dan CSV mentah
 │   └── server.js                 # Express API + optional static serving client/dist di produksi
 ├── api/                          # Handler serverless Vercel (memakai shared/podesEngine.js)
 │   ├── _lib/dataLoader.js
@@ -28,7 +28,7 @@ Website-PODES-Batu-2024/
 │   ├── health.js
 │   └── villages/                 # index.js, compare.js, metadata.js
 ├── client/                       # Frontend React 19 + Vite 7 + MUI v7 + Recharts + Leaflet
-│   ├── public/                   # bps-logo.svg, kelurahan.geojson
+│   ├── public/                   # Logo-BPS.png, kelurahan.geojson
 │   └── src/
 │       ├── config/catalog.js     # Adaptor katalog klien dari @shared/podesCatalog.json
 │       ├── theme/                # Tema civic MUI v7 & palet warna semantik sadar-polaritas
@@ -89,5 +89,14 @@ npm run build
   - `VITE_API_BASE_URL` (opsional, default `/api` — diproksi otomatis oleh Vite saat development).
 - **Server** (`server/.env`):
   - `PORT` (default `5001`)
+  - `HOST` (opsional, misalnya `127.0.0.1` saat dijalankan di belakang reverse proxy)
   - `CORS_ORIGIN` (opsional, daftar origin dipisahkan koma)
   - `NODE_ENV=production` (mengaktifkan penyajian otomatis static build `client/dist` bila tersedia).
+
+## Dokumentasi Tambahan
+
+- [Data Schema (`docs/DATA_SCHEMA.md`)](docs/DATA_SCHEMA.md) — struktur 43 field dataset PODES 2024 + cakupan IKG 19 desa
+- [Glossary (`docs/GLOSSARY.md`)](docs/GLOSSARY.md) — daftar istilah teknis & statistik PODES/IKG
+- [API Documentation (`docs/API.md`)](docs/API.md) — referensi endpoint backend
+- [Architecture (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md) — arsitektur sistem
+- [Deployment (`docs/DEPLOYMENT.md`)](docs/DEPLOYMENT.md) — panduan deployment produksi

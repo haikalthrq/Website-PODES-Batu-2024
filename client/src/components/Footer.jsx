@@ -25,13 +25,21 @@ export default function Footer({ onNavigate }) {
             gap: 2
           }}
         >
-          <Box>
-            <Typography variant="body2" sx={{ fontWeight: 700, color: BRAND_TOKENS.textPrimary }}>
-              {REGION.source}
-            </Typography>
-            <Typography variant="caption" sx={{ color: BRAND_TOKENS.textSecondary }}>
-              Portal {REGION.subtitle} · {REGION.name}, {REGION.province}
-            </Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <Box
+              component="img"
+              src="/Logo-BPS.png"
+              alt={`Logo ${REGION.source}`}
+              sx={{ height: 32, width: 'auto', display: 'block', flexShrink: 0, objectFit: 'contain' }}
+            />
+            <Box>
+              <Typography variant="body2" sx={{ fontWeight: 700, color: BRAND_TOKENS.textPrimary }}>
+                {REGION.source}
+              </Typography>
+              <Typography variant="caption" sx={{ color: BRAND_TOKENS.textSecondary }}>
+                Portal {REGION.subtitle} · {REGION.name}, {REGION.province}
+              </Typography>
+            </Box>
           </Box>
 
           {onNavigate && (

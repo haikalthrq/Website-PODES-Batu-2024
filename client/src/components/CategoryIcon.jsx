@@ -4,6 +4,7 @@ import {
   LocalHospitalRounded,
   RouterRounded,
   ForestRounded,
+  TerrainRounded,
   AssessmentRounded
 } from '@mui/icons-material';
 
@@ -11,7 +12,8 @@ const ICON_MAP = {
   School: SchoolRounded,
   LocalHospital: LocalHospitalRounded,
   Router: RouterRounded,
-  Forest: ForestRounded
+  Forest: ForestRounded,
+  Terrain: TerrainRounded
 };
 
 export default function CategoryIcon({ name, sx = {}, fontSize = 'medium' }) {

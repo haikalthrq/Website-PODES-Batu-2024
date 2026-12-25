@@ -50,6 +50,10 @@ function getIndicatorPreviewMetric(indicator, rows) {
   if (!rows.length) return null;
   if (indicator.type === 'quantitative') {
     const s = computeQuantitativeStats(rows, indicator);
+    if (indicator.aggregation === 'average') {
+      if (s.validCount === 0) return 'Tidak tersedia (Kelurahan)';
+      return `Rata-rata ${formatNumberID(s.average, indicator.decimals ?? 2)} (${s.validCount}/${s.count} desa)`;
+    }
     return `Total ${formatNumberID(s.total)} ${indicator.unit || ''}`.trim();
   }
   const s = computeQualitativeStats(rows, indicator);

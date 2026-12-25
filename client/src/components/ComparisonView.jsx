@@ -71,7 +71,7 @@ export default function ComparisonView({
             summaryData={comparison.summaryData}
             indicatorConfigs={comparison.indicatorConfigs}
             title="Matriks Perbandingan Lengkap"
-            showTotal={comparison.hasQuantitativeData && !comparison.hasQualitativeData}
+            showTotal={comparison.showTotal}
           />
         </Box>
       )}

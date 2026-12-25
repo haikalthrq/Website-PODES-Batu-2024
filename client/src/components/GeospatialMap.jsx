@@ -35,7 +35,8 @@ import { podesService } from '../services/api';
 import {
   computeDynamicNumericBreaks,
   formatNumberID,
-  normalizeName
+  normalizeName,
+  parseNumericValue
 } from '../utils/indicatorAnalytics';
 import {
   SEMANTIC_COLORS,
@@ -148,8 +149,17 @@ export default function GeospatialMap({ podesData: externalData }) {
     }
     if (activeIndicator.type === 'quantitative') {
       const palette = activeIndicator.polarity === 'negative' ? SEQUENTIAL_NEGATIVE : SEQUENTIAL_POSITIVE;
+      const hasMissing = podesData.some((row) => parseNumericValue(row[activeIndicator.dataKey]) === null);
+      const hasZero = podesData.some((row) => parseNumericValue(row[activeIndicator.dataKey]) === 0);
+      const items = [];
+      if (hasMissing) {
+        items.push({ label: 'Tidak tersedia (Kelurahan)', color: SEMANTIC_COLORS.neutral });
+      }
+      if (hasZero || activeIndicator.aggregation !== 'average') {
+        items.push({ label: `0 ${activeIndicator.unit || ''}`.trim(), color: SEMANTIC_COLORS.empty });
+      }
       return [
-        { label: `0 ${activeIndicator.unit || ''}`.trim(), color: SEMANTIC_COLORS.empty },
+        ...items,
         ...numericBreaks.map((brk, idx) => ({
           label: `${brk.label} ${activeIndicator.unit || ''}`.trim(),
           color: palette[Math.min(idx, palette.length - 1)]
@@ -216,10 +226,15 @@ export default function GeospatialMap({ podesData: externalData }) {
           const districtText = villageRow?.[FIELDS.district]
             ? `Kec. ${villageRow[FIELDS.district]}`
             : '';
+          const rawVal = activeIndicator ? villageRow?.[activeIndicator.dataKey] : null;
+          const isMissingQuant =
+            activeIndicator?.type === 'quantitative' && parseNumericValue(rawVal) === null;
           const valueText = activeIndicator
             ? activeIndicator.type === 'quantitative'
-              ? `${formatNumberID(villageRow?.[activeIndicator.dataKey])} ${activeIndicator.unit || ''}`.trim()
-              : villageRow?.[activeIndicator.dataKey] ?? 'Tidak tersedia'
+              ? isMissingQuant
+                ? 'Tidak tersedia (N/A)'
+                : `${formatNumberID(rawVal, activeIndicator.decimals ?? 2)} ${activeIndicator.unit || ''}`.trim()
+              : rawVal ?? 'Tidak tersedia'
             : 'Pilih indikator spesifik untuk melihat nilai';
 
           const tooltipHtml = `
@@ -454,7 +469,9 @@ export default function GeospatialMap({ podesData: externalData }) {
                   </Typography>
                   <Typography variant="h5" className="tabular-nums" sx={{ fontWeight: 800, color: BRAND_TOKENS.primary }}>
                     {activeIndicator.type === 'quantitative'
-                      ? `${formatNumberID(selectedVillage[activeIndicator.dataKey])} ${activeIndicator.unit || ''}`.trim()
+                      ? parseNumericValue(selectedVillage[activeIndicator.dataKey]) === null
+                        ? 'Tidak tersedia (N/A)'
+                        : `${formatNumberID(selectedVillage[activeIndicator.dataKey], activeIndicator.decimals ?? 2)} ${activeIndicator.unit || ''}`.trim()
                       : selectedVillage[activeIndicator.dataKey] ?? '-'}
                   </Typography>
                 </Box>
@@ -491,7 +508,9 @@ export default function GeospatialMap({ podesData: externalData }) {
                       </Typography>
                       {ind.type === 'quantitative' ? (
                         <Typography variant="caption" className="tabular-nums" sx={{ fontWeight: 700 }}>
-                          {formatNumberID(val)} {ind.unit || ''}
+                          {parseNumericValue(val) === null
+                            ? 'N/A'
+                            : `${formatNumberID(val, ind.decimals ?? 2)} ${ind.unit || ''}`.trim()}
                         </Typography>
                       ) : (
                         <Chip

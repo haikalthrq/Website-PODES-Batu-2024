@@ -6,6 +6,7 @@ import {
 } from '../config/catalog';
 import { COMPARISON_LIMITS } from '../constants';
 import { SERIES_PALETTE } from '../theme/chartPalette';
+import { parseNumericValue } from '../utils/indicatorAnalytics';
 
 /**
  * Generalized comparison data hook driven 100% by shared catalog.
@@ -26,6 +27,8 @@ export default function useComparisonData(
       quantitativeIndicators: [],
       hasQuantitativeData: false,
       hasQualitativeData: false,
+      hasIndexIndicators: false,
+      showTotal: false,
       isValidForComparison: false
     };
 
@@ -58,6 +61,8 @@ export default function useComparisonData(
     const qualitativeIndicators = indicatorConfigs.filter((ind) => ind.type === 'qualitative');
     const hasQuantitativeData = quantitativeIndicators.length > 0;
     const hasQualitativeData = qualitativeIndicators.length > 0;
+    const hasIndexIndicators = quantitativeIndicators.some((ind) => ind.aggregation === 'average');
+    const showTotal = hasQuantitativeData && !hasQualitativeData && !hasIndexIndicators;
 
     const rowById = new Map(dataset.map((row) => [row[idField], row]));
     const villageLabels = selectedVillages.map(
@@ -67,9 +72,10 @@ export default function useComparisonData(
     const series = quantitativeIndicators.map((ind) => ({
       name: ind.label,
       color: ind.color,
+      decimals: ind.decimals ?? 0,
       data: selectedVillages.map((v) => {
         const row = rowById.get(v[idField]);
-        return row ? Number(row[ind.dataKey]) || 0 : 0;
+        return row ? parseNumericValue(row[ind.dataKey]) : null;
       })
     }));
 
@@ -86,23 +92,26 @@ export default function useComparisonData(
       let total = 0;
       for (const ind of indicatorConfigs) {
         if (ind.type === 'quantitative') {
-          const val = row ? Number(row[ind.dataKey]) || 0 : 0;
+          const val = row ? parseNumericValue(row[ind.dataKey]) : null;
           summaryRow[ind.key] = val;
-          total += val;
+          if (val !== null) total += val;
         } else {
           summaryRow[ind.key] = row?.[ind.dataKey] ?? '-';
         }
       }
 
-      if (hasQuantitativeData && !hasQualitativeData) {
-        summaryRow.total = total;
+      if (showTotal) {
+        summaryRow.total = Math.round(total * 100) / 100;
       }
 
       return summaryRow;
     });
 
-    if (hasQuantitativeData && !hasQualitativeData) {
+    if (showTotal) {
       summaryData.sort((a, b) => (b.total ?? 0) - (a.total ?? 0));
+    } else if (hasIndexIndicators && quantitativeIndicators[0]) {
+      const primaryKey = quantitativeIndicators[0].key;
+      summaryData.sort((a, b) => (b[primaryKey] ?? -Infinity) - (a[primaryKey] ?? -Infinity));
     }
 
     return {
@@ -113,6 +122,8 @@ export default function useComparisonData(
       quantitativeIndicators,
       hasQuantitativeData,
       hasQualitativeData,
+      hasIndexIndicators,
+      showTotal,
       isValidForComparison:
         selectedVillages.length >= COMPARISON_LIMITS.MIN_VILLAGES &&
         selectedIndicators.length >= COMPARISON_LIMITS.MIN_INDICATORS

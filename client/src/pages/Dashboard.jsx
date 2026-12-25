@@ -64,7 +64,7 @@ function DistrictTooltip({ active, payload, label }) {
         Desa/Kelurahan: <strong>{row.villages}</strong>
       </Typography>
       <Typography variant="caption" display="block" color="text.secondary" className="tabular-nums">
-        Sekolah (TK–SMA): <strong>{row.educationTotal}</strong>
+        Sekolah (TK–SMA/Sederajat): <strong>{row.educationTotal}</strong>
       </Typography>
       <Typography variant="caption" display="block" color="text.secondary" className="tabular-nums">
         Menara BTS: <strong>{row.btsTotal}</strong>
@@ -102,7 +102,7 @@ export default function Dashboard({ onNavigate }) {
       {
         label: 'Satuan Pendidikan',
         value: formatNumberID(overview.totalEducation),
-        sub: 'TK, SD, SMP & SMA',
+        sub: 'TK, SD, SMP & SMA/Sederajat',
         icon: SchoolRounded,
         color: BRAND_TOKENS.primary
       },
@@ -189,7 +189,8 @@ export default function Dashboard({ onNavigate }) {
                   }}
                 >
                   Eksplorasi data resmi {REGION.subtitle} mencakup kondisi pendidikan, kesehatan,
-                  konektivitas, dan mitigasi kebencanaan di seluruh desa dan kelurahan {REGION.name}, {REGION.province}.
+                  konektivitas, mitigasi kebencanaan, dan Indeks Kesulitan Geografis (IKG) di seluruh
+                  desa dan kelurahan {REGION.name}, {REGION.province}.
                 </Typography>
 
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ pt: 1, width: { xs: '100%', sm: 'auto' } }}>
@@ -363,14 +364,14 @@ export default function Dashboard({ onNavigate }) {
         </Container>
       </Box>
 
-      {/* Domain Categories Section — 2x2 Editorial Grid with aligned bottom actions */}
+      {/* Domain Categories Section — Responsive Editorial Grid with aligned bottom actions */}
       <Container maxWidth="xl" component="section" sx={{ py: { xs: 6, md: 8 }, maxWidth: '1360px !important' }}>
         <Box sx={{ mb: 4, maxWidth: '64ch' }}>
           <Typography variant="overline" sx={{ color: BRAND_TOKENS.primary, fontWeight: 700, letterSpacing: '0.08em' }}>
             DOMAIN INDIKATOR
           </Typography>
           <Typography variant="h2" sx={{ mt: 0.5, mb: 1 }}>
-            Empat Fokus Analisis Potensi Desa
+            Lima Fokus Analisis Potensi Desa
           </Typography>
           <Typography variant="body1" color="text.secondary">
             Pilih kategori di bawah untuk langsung membuka ringkasan visualisasi, perbandingan antar desa, dan tabel data lengkap.
@@ -378,8 +379,12 @@ export default function Dashboard({ onNavigate }) {
         </Box>
 
         <Grid container spacing={2.5}>
-          {overview.categorySummaries.map((cat) => (
-            <Grid size={{ xs: 12, md: 6 }} key={cat.id}>
+          {overview.categorySummaries.map((cat, idx) => {
+            const isTrailingOdd =
+              overview.categorySummaries.length % 2 === 1 &&
+              idx === overview.categorySummaries.length - 1;
+            return (
+            <Grid size={{ xs: 12, md: isTrailingOdd ? 12 : 6 }} key={cat.id}>
               <Card
                 sx={{
                   height: '100%',
@@ -467,7 +472,8 @@ export default function Dashboard({ onNavigate }) {
                 </CardContent>
               </Card>
             </Grid>
-          ))}
+            );
+          })}
         </Grid>
       </Container>
 
