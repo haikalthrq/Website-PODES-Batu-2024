@@ -8,7 +8,7 @@ Portal web interaktif untuk analisis, perbandingan antar wilayah, dan pemetaan g
 - **Analisis Indikator Terpadu**: Satu mesin visualisasi generik berbasis katalog tunggal (`shared/podesCatalog.json`) yang menangani indikator **kuantitatif** (akumulasi maupun indeks rata-rata seperti IKG dengan null-safety untuk 5 kelurahan) dan **kualitatif** secara seragam (peringkat desa, distribusi per kecamatan, proporsi kategori, statistik kunci, rincian desa, serta unduh grafik PNG/JPG).
 - **Perbandingan Antar Desa**: Bandingkan hingga 5 desa dan 2–5 indikator secara berdampingan (grafik batang berkelompok untuk indikator kuantitatif + matriks perbandingan lengkap dengan ekspor CSV).
 - **Tabel Data Lengkap**: Pencarian instan desa/kecamatan, pengurutan 3-tahap per kolom, header & kolom desa sticky, aksesibilitas keyboard, dan ekspor CSV siap buka di Microsoft Excel (UTF-8 BOM).
-- **Peta Geospasial Choropleth**: Visualisasi interaktif 36 indikator (termasuk 4 indikator IKG dan Total Fasilitas Pendidikan) pada poligon 24 desa/kelurahan dengan batas wilayah otomatis, skala warna dinamis sadar-polaritas, legenda otomatis (membedakan nilai `0` vs `N/A`), tooltip hover, dan panel detail desa saat diklik.
+- **Peta Geospasial Choropleth**: Visualisasi interaktif 36 indikator (termasuk 4 indikator IKG dan Total Fasilitas Pendidikan) pada poligon 24 desa/kelurahan dengan 4 pilihan peta dasar Esri (Topografi, Jalan, Kanvas Minimalis, Satelit), skala warna dinamis sadar-polaritas, legenda otomatis (membedakan nilai `0` vs `N/A`), tooltip hover, dan panel detail desa saat diklik.
 
 ## Arsitektur & Struktur Project
 
@@ -28,10 +28,10 @@ Website-PODES-Batu-2024/
 │   ├── health.js
 │   └── villages/                 # index.js, compare.js, metadata.js
 ├── client/                       # Frontend React 19 + Vite 7 + MUI v7 + Recharts + Leaflet
-│   ├── public/                   # Logo-BPS.png, kelurahan.geojson
+│   ├── public/                   # bps-logo.svg, kelurahan.geojson
 │   └── src/
 │       ├── config/catalog.js     # Adaptor katalog klien dari @shared/podesCatalog.json
-│       ├── theme/                # Tema civic MUI v7 & palet warna semantik sadar-polaritas
+│       ├── theme/                # Tema resmi BPS Kota Batu (MUI v7) & palet semantik sadar-polaritas
 │       ├── services/api.js       # Klien Axios dengan cache in-memory & deduplikasi request
 │       ├── utils/                # Analitik indikator, utilitas sort tabel, ekspor CSV
 │       ├── hooks/                # useComparisonData

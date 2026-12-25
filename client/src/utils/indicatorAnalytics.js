@@ -112,7 +112,7 @@ export function computeQuantitativeStats(rows, indicator) {
           category: 'Data Tersedia (Desa)',
           value: validRows.length,
           percentage: mapped.length > 0 ? (validRows.length / mapped.length) * 100 : 0,
-          color: '#0f4c81'
+          color: '#005aa9'
         },
         ...(missingCount > 0
           ? [
@@ -130,13 +130,13 @@ export function computeQuantitativeStats(rows, indicator) {
           category: 'Ada (> 0)',
           value: withFacility,
           percentage: validRows.length > 0 ? (withFacility / validRows.length) * 100 : 0,
-          color: isNegative ? '#dc2626' : '#0d9488'
+          color: isNegative ? '#dc2626' : '#68b92e'
         },
         {
           category: 'Tidak Ada (0)',
           value: withoutFacility,
           percentage: validRows.length > 0 ? (withoutFacility / validRows.length) * 100 : 0,
-          color: isNegative ? '#0d9488' : '#e11d48'
+          color: isNegative ? '#68b92e' : '#dc2626'
         }
       ];
 

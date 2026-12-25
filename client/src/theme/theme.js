@@ -1,15 +1,30 @@
 import { createTheme } from '@mui/material/styles';
 
 export const BRAND_TOKENS = {
-  primary: '#0f4c81',
-  primaryHover: '#0b3a63',
-  primarySoft: '#e8f1f8',
-  secondary: '#0d9488',
-  secondarySoft: '#e6f7f5',
-  canvas: '#f6f8fa',
+  // Official BPS institutional palette
+  bpsNavy: '#002b6a',
+  bpsNavyDark: '#001d4a',
+  bpsBlue: '#005aa9',
+  bpsSky: '#0093dd',
+  bpsGreen: '#68b92e',
+  bpsOrange: '#eb891b',
+  bpsOrangeHover: '#d37612',
+  bpsTriStripe:
+    'linear-gradient(90deg, #0093dd 0%, #0093dd 33.33%, #68b92e 33.33%, #68b92e 66.66%, #eb891b 66.66%, #eb891b 100%)',
+  bpsHeroGradient:
+    'linear-gradient(135deg, #001f4d 0%, #003478 52%, #005aa9 100%)',
+
+  // Semantic UI surface tokens
+  primary: '#005aa9',
+  primaryHover: '#004482',
+  primarySoft: '#e6f2fb',
+  secondary: '#68b92e',
+  secondarySoft: '#edf8e4',
+  accentOrangeSoft: '#fef3e6',
+  canvas: '#f4f6f9',
   surface: '#ffffff',
-  subtle: '#eef2f6',
-  border: '#dfe5ec',
+  subtle: '#edf1f6',
+  border: '#d9e1eb',
   textPrimary: '#0f172a',
   textSecondary: '#475569',
   textMuted: '#64748b'
@@ -19,15 +34,15 @@ export const appTheme = createTheme({
   palette: {
     mode: 'light',
     primary: {
-      main: BRAND_TOKENS.primary,
-      light: '#2b6cb0',
-      dark: BRAND_TOKENS.primaryHover,
+      main: BRAND_TOKENS.bpsBlue,
+      light: BRAND_TOKENS.bpsSky,
+      dark: BRAND_TOKENS.bpsNavy,
       contrastText: '#ffffff'
     },
     secondary: {
-      main: BRAND_TOKENS.secondary,
-      light: '#14b8a6',
-      dark: '#0f766e',
+      main: '#3f7a16',
+      light: BRAND_TOKENS.bpsGreen,
+      dark: '#2f5e10',
       contrastText: '#ffffff'
     },
     background: {
@@ -39,14 +54,14 @@ export const appTheme = createTheme({
       secondary: BRAND_TOKENS.textSecondary
     },
     success: {
-      main: '#059669',
-      light: '#34d399',
-      dark: '#047857'
+      main: BRAND_TOKENS.bpsGreen,
+      light: '#84cc4e',
+      dark: '#4d8f20'
     },
     warning: {
-      main: '#d97706',
-      light: '#fbbf24',
-      dark: '#b45309'
+      main: BRAND_TOKENS.bpsOrange,
+      light: '#f5ad56',
+      dark: BRAND_TOKENS.bpsOrangeHover
     },
     error: {
       main: '#dc2626',
@@ -59,19 +74,19 @@ export const appTheme = createTheme({
     fontFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
     h1: {
       fontWeight: 800,
-      fontSize: 'clamp(1.85rem, 1.35rem + 2.2vw, 3rem)',
+      fontSize: 'clamp(1.85rem, 1.35rem + 2.1vw, 2.85rem)',
       lineHeight: 1.15,
       letterSpacing: '-0.025em'
     },
     h2: {
       fontWeight: 700,
-      fontSize: 'clamp(1.45rem, 1.15rem + 1.2vw, 2.125rem)',
-      lineHeight: 1.2,
+      fontSize: 'clamp(1.4rem, 1.12rem + 1.1vw, 2rem)',
+      lineHeight: 1.22,
       letterSpacing: '-0.02em'
     },
     h3: {
       fontWeight: 700,
-      fontSize: '1.375rem',
+      fontSize: '1.35rem',
       lineHeight: 1.3,
       letterSpacing: '-0.015em'
     },
@@ -109,12 +124,12 @@ export const appTheme = createTheme({
   },
   shadows: [
     'none',
-    '0 1px 2px rgba(15, 76, 129, 0.05)',
-    '0 4px 12px rgba(15, 76, 129, 0.06)',
-    '0 8px 24px rgba(15, 76, 129, 0.08)',
-    '0 14px 32px rgba(15, 76, 129, 0.11)',
-    '0 20px 44px rgba(15, 76, 129, 0.14)',
-    ...Array(19).fill('0 20px 44px rgba(15, 76, 129, 0.14)')
+    '0 1px 2px rgba(0, 43, 106, 0.05)',
+    '0 4px 12px rgba(0, 43, 106, 0.07)',
+    '0 8px 24px rgba(0, 43, 106, 0.1)',
+    '0 14px 32px rgba(0, 43, 106, 0.14)',
+    '0 20px 44px rgba(0, 43, 106, 0.18)',
+    ...Array(19).fill('0 20px 44px rgba(0, 43, 106, 0.18)')
   ],
   components: {
     MuiCssBaseline: {
@@ -134,7 +149,7 @@ export const appTheme = createTheme({
           borderRadius: 12,
           border: `1px solid ${BRAND_TOKENS.border}`,
           backgroundColor: BRAND_TOKENS.surface,
-          boxShadow: '0 1px 2px rgba(15, 76, 129, 0.04)'
+          boxShadow: '0 1px 3px rgba(0, 43, 106, 0.05)'
         }
       }
     },
@@ -158,13 +173,13 @@ export const appTheme = createTheme({
           boxShadow: 'none',
           transition: 'transform 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease',
           '&:hover': {
-            boxShadow: '0 4px 12px rgba(15, 76, 129, 0.12)'
+            boxShadow: '0 4px 12px rgba(0, 43, 106, 0.14)'
           },
           '&:active': {
             transform: 'scale(0.985)'
           },
           '&:focus-visible': {
-            outline: `2px solid ${BRAND_TOKENS.primary}`,
+            outline: `2px solid ${BRAND_TOKENS.bpsSky}`,
             outlineOffset: 2
           }
         }
@@ -174,7 +189,7 @@ export const appTheme = createTheme({
       styleOverrides: {
         root: {
           '&:focus-visible': {
-            outline: `2px solid ${BRAND_TOKENS.primary}`,
+            outline: `2px solid ${BRAND_TOKENS.bpsSky}`,
             outlineOffset: 2
           }
         }
@@ -192,7 +207,7 @@ export const appTheme = createTheme({
             borderColor: '#94a3b8'
           },
           '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-            borderColor: BRAND_TOKENS.primary,
+            borderColor: BRAND_TOKENS.bpsBlue,
             borderWidth: 1.5
           }
         }

@@ -1,12 +1,15 @@
 :root {
-  --bg-canvas: #f6f8fa;
+  --bg-canvas: #f4f6f9;
   --bg-surface: #ffffff;
-  --bg-subtle: #eef2f6;
-  --border-subtle: #dfe5ec;
+  --bg-subtle: #edf1f6;
+  --border-subtle: #d9e1eb;
   --text-primary: #0f172a;
   --text-secondary: #475569;
-  --brand-primary: #0f4c81;
-  --brand-accent: #0d9488;
+  --bps-navy: #002b6a;
+  --bps-blue: #005aa9;
+  --bps-sky: #0093dd;
+  --bps-green: #68b92e;
+  --bps-orange: #eb891b;
   --scrollbar-thumb: #64748b;
   --scrollbar-track: #e2e8f0;
 }
@@ -51,6 +54,29 @@ p {
   font-variant-numeric: tabular-nums;
 }
 
+/* Official BPS Tri-color ribbon bar */
+.bps-tri-bar {
+  height: 4px;
+  width: 100%;
+  background: linear-gradient(
+    90deg,
+    var(--bps-sky) 0%,
+    var(--bps-sky) 33.33%,
+    var(--bps-green) 33.33%,
+    var(--bps-green) 66.66%,
+    var(--bps-orange) 66.66%,
+    var(--bps-orange) 100%
+  );
+}
+
+/* Subtle institutional grid texture on dark BPS hero */
+.bps-hero-pattern {
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(135deg, #001f4d 0%, #003478 52%, #005aa9 100%);
+  background-size: 26px 26px, 100% 100%;
+}
+
 /* Keyboard skip link */
 .skip-link {
   position: fixed;
@@ -59,12 +85,12 @@ p {
   z-index: 2000;
   padding: 0.625rem 1rem;
   border-radius: 8px;
-  background-color: var(--brand-primary);
+  background-color: var(--bps-orange);
   color: #ffffff;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.875rem;
   text-decoration: none;
-  box-shadow: 0 8px 20px rgba(15, 76, 129, 0.25);
+  box-shadow: 0 8px 20px rgba(0, 43, 106, 0.35);
   transition: top 160ms ease;
 }
 
@@ -104,7 +130,7 @@ p {
   scrollbar-width: thin;
 }
 
-/* Deferred below-the-fold heavy sections (Modern Web Guidance) */
+/* Deferred below-the-fold heavy sections */
 .deferred-section {
   content-visibility: auto;
   contain-intrinsic-size: auto 520px;
@@ -116,13 +142,6 @@ p {
   }
 }
 
-/* Subtle topographic dot texture for editorial surfaces */
-.civic-grid-bg {
-  background-image: radial-gradient(rgba(15, 76, 129, 0.08) 1px, transparent 1px);
-  background-size: 24px 24px;
-}
-
-/* Respect user motion preferences */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

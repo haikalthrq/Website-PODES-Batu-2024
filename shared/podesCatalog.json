@@ -4,7 +4,20 @@
     "province": "Jawa Timur",
     "year": 2024,
     "source": "Badan Pusat Statistik Kota Batu",
-    "subtitle": "Potensi Desa (PODES) 2024",
+    "subtitle": "Pendataan Potensi Desa (PODES) 2024",
+    "institution": {
+      "name": "Badan Pusat Statistik",
+      "unit": "Kota Batu",
+      "shortCode": "BPS Kota Batu (3579)",
+      "portalName": "Portal Analisis PODES 2024",
+      "tagline": "Penyedia Data Statistik Berkualitas untuk Indonesia Maju",
+      "website": "https://batukota.bps.go.id",
+      "nationalWebsite": "https://www.bps.go.id",
+      "address": "Jl. Melati No. 11, Songgokerto, Kec. Batu, Kota Batu, Jawa Timur 65312",
+      "phone": "(0341) 512575",
+      "email": "bps3579@bps.go.id",
+      "serviceHours": "Senin – Jumat, 08.00 – 15.30 WIB"
+    },
     "map": {
       "center": [-7.8671, 112.5239],
       "zoom": 12,
@@ -15,7 +28,35 @@
         [-7.2, 113.5]
       ],
       "geoJsonUrl": "/kelurahan.geojson",
-      "geoNameField": "nm_kelurahan"
+      "geoNameField": "nm_kelurahan",
+      "defaultBasemap": "topo",
+      "basemaps": [
+        {
+          "id": "topo",
+          "label": "Peta Topografi (Esri)",
+          "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
+          "attribution": "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ, TomTom, Intermap, iPC, USGS, FAO, NPS, NRCAN, GeoBase, Kadaster NL, Ordnance Survey, Esri Japan, METI, Esri China"
+        },
+        {
+          "id": "street",
+          "label": "Peta Jalan (Esri)",
+          "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+          "attribution": "Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, USGS, Intermap, iPC, NRCAN, Esri Japan, METI, Esri China, TomTom"
+        },
+        {
+          "id": "gray",
+          "label": "Kanvas Minimalis (Esri)",
+          "url": "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+          "overlayUrl": "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+          "attribution": "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ"
+        },
+        {
+          "id": "satellite",
+          "label": "Citra Satelit (Esri)",
+          "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+          "attribution": "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics"
+        }
+      ]
     }
   },
   "fields": {
@@ -30,7 +71,7 @@
       "shortLabel": "Pendidikan",
       "description": "Ketersediaan dan sebaran satuan pendidikan mulai jenjang TK, SD/Sederajat, SMP/Sederajat, hingga SMA/Sederajat per desa/kelurahan.",
       "iconName": "School",
-      "accent": "#0f4c81",
+      "accent": "#005aa9",
       "indicators": [
         {
           "key": "tk",
@@ -100,7 +141,7 @@
       "shortLabel": "Kesehatan",
       "description": "Akses layanan kesehatan dasar dan rujukan meliputi Rumah Sakit, Puskesmas, dan layanan rawat inap.",
       "iconName": "LocalHospital",
-      "accent": "#0d9488",
+      "accent": "#0093dd",
       "indicators": [
         {
           "key": "rs",
@@ -146,7 +187,7 @@
       "shortLabel": "Infrastruktur",
       "description": "Kualitas konektivitas telekomunikasi, menara BTS, jaringan internet, serta penerangan jalan umum.",
       "iconName": "Router",
-      "accent": "#2563eb",
+      "accent": "#eb891b",
       "indicators": [
         {
           "key": "jumlah_bts",
@@ -216,7 +257,7 @@
       "shortLabel": "Lingkungan",
       "description": "Mitigasi bencana, sistem peringatan dini, pengelolaan sampah, partisipasi warga, dan risiko lingkungan.",
       "iconName": "Forest",
-      "accent": "#059669",
+      "accent": "#68b92e",
       "indicators": [
         {
           "key": "sistem_peringatan_dini",
