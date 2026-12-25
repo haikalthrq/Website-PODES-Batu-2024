@@ -13,8 +13,14 @@ export function normalizeName(name) {
     .replace(/\s+/g, '');
 }
 
+export function parseNumericValue(raw) {
+  if (raw === undefined || raw === null || raw === '') return null;
+  const num = Number(raw);
+  return Number.isFinite(num) ? num : null;
+}
+
 export function formatNumberID(value, maxFractionDigits = 2) {
-  if (value === null || value === undefined || !Number.isFinite(Number(value))) {
+  if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) {
     return '-';
   }
   return new Intl.NumberFormat('id-ID', {
@@ -31,39 +37,48 @@ export function formatPercentID(value, maxFractionDigits = 1) {
 
 /**
  * Compute comprehensive analytics for any quantitative (numeric) indicator.
+ * Null-safe: excludes missing/N/A entries (e.g. kelurahan without IKG) from averages, mins, and rankings.
  */
 export function computeQuantitativeStats(rows, indicator) {
   const safeRows = Array.isArray(rows) ? rows : [];
   const dataKey = indicator?.dataKey;
   const villageField = FIELDS.village;
   const districtField = FIELDS.district;
+  const isIndex = indicator?.aggregation === 'average';
 
   if (!safeRows.length || !dataKey) {
     return {
+      isIndex,
       total: 0,
       average: 0,
       min: 0,
       nonZeroMin: 0,
       max: 0,
       count: 0,
+      validCount: 0,
+      missingCount: 0,
       withFacility: 0,
       withoutFacility: 0,
       coveragePct: 0,
       topVillage: null,
+      lowestVillage: null,
       ranking: [],
       binaryDistribution: [],
       byDistrict: []
     };
   }
 
-  const normalized = safeRows.map((row) => ({
+  const mapped = safeRows.map((row) => ({
     id: row[FIELDS.id],
     desa: row[villageField] || '-',
     kecamatan: row[districtField] || '-',
-    value: Number(row[dataKey]) || 0
+    value: parseNumericValue(row[dataKey])
   }));
 
-  const ranking = [...normalized]
+  const validRows = mapped.filter((item) => item.value !== null);
+  const missingCount = mapped.length - validRows.length;
+
+  const ranking = [...validRows]
     .sort((a, b) => b.value - a.value || a.desa.localeCompare(b.desa, 'id'))
     .map((item, idx) => ({
       ...item,
@@ -71,45 +86,79 @@ export function computeQuantitativeStats(rows, indicator) {
       shortLabel: `${item.desa}`
     }));
 
-  const values = normalized.map((item) => item.value);
-  const total = values.reduce((sum, v) => sum + v, 0);
-  const max = Math.max(...values);
-  const min = Math.min(...values);
+  const values = validRows.map((item) => item.value);
+  const total = Math.round(values.reduce((sum, v) => sum + v, 0) * 100) / 100;
+  const max = values.length > 0 ? Math.max(...values) : 0;
+  const min = values.length > 0 ? Math.min(...values) : 0;
+  const average = values.length > 0 ? Math.round((total / values.length) * 100) / 100 : 0;
   const nonZero = values.filter((v) => v > 0);
   const nonZeroMin = nonZero.length > 0 ? Math.min(...nonZero) : 0;
   const withFacility = nonZero.length;
-  const withoutFacility = normalized.length - withFacility;
-  const coveragePct = normalized.length > 0 ? (withFacility / normalized.length) * 100 : 0;
+  const withoutFacility = validRows.length - withFacility;
+  const coveragePct = isIndex
+    ? mapped.length > 0
+      ? (validRows.length / mapped.length) * 100
+      : 0
+    : validRows.length > 0
+      ? (withFacility / validRows.length) * 100
+      : 0;
   const topVillage = ranking[0] || null;
+  const lowestVillage = ranking.length > 0 ? ranking[ranking.length - 1] : null;
 
   const isNegative = indicator.polarity === 'negative';
-  const binaryDistribution = [
-    {
-      category: 'Ada (> 0)',
-      value: withFacility,
-      percentage: coveragePct,
-      color: isNegative ? '#dc2626' : '#0d9488'
-    },
-    {
-      category: 'Tidak Ada (0)',
-      value: withoutFacility,
-      percentage: normalized.length > 0 ? (withoutFacility / normalized.length) * 100 : 0,
-      color: isNegative ? '#0d9488' : '#e11d48'
-    }
-  ];
+  const binaryDistribution = isIndex
+    ? [
+        {
+          category: 'Data Tersedia (Desa)',
+          value: validRows.length,
+          percentage: mapped.length > 0 ? (validRows.length / mapped.length) * 100 : 0,
+          color: '#005aa9'
+        },
+        ...(missingCount > 0
+          ? [
+              {
+                category: 'Tidak Tersedia (Kelurahan)',
+                value: missingCount,
+                percentage: mapped.length > 0 ? (missingCount / mapped.length) * 100 : 0,
+                color: '#94a3b8'
+              }
+            ]
+          : [])
+      ]
+    : [
+        {
+          category: 'Ada (> 0)',
+          value: withFacility,
+          percentage: validRows.length > 0 ? (withFacility / validRows.length) * 100 : 0,
+          color: isNegative ? '#dc2626' : '#68b92e'
+        },
+        {
+          category: 'Tidak Ada (0)',
+          value: withoutFacility,
+          percentage: validRows.length > 0 ? (withoutFacility / validRows.length) * 100 : 0,
+          color: isNegative ? '#68b92e' : '#dc2626'
+        }
+      ];
 
-  // Aggregate by district dynamically from data
+  // Aggregate by district dynamically from data (null-safe)
   const districtMap = new Map();
-  for (const item of normalized) {
+  for (const item of mapped) {
     const entry = districtMap.get(item.kecamatan) || {
       kecamatan: item.kecamatan,
       total: 0,
       villages: 0,
+      validVillages: 0,
+      missingVillages: 0,
       withFacility: 0
     };
-    entry.total += item.value;
     entry.villages += 1;
-    if (item.value > 0) entry.withFacility += 1;
+    if (item.value !== null) {
+      entry.total = Math.round((entry.total + item.value) * 100) / 100;
+      entry.validVillages += 1;
+      if (item.value > 0) entry.withFacility += 1;
+    } else {
+      entry.missingVillages += 1;
+    }
     districtMap.set(item.kecamatan, entry);
   }
 
@@ -117,20 +166,24 @@ export function computeQuantitativeStats(rows, indicator) {
     .sort((a, b) => a.kecamatan.localeCompare(b.kecamatan, 'id'))
     .map((d) => ({
       ...d,
-      average: d.villages > 0 ? Math.round((d.total / d.villages) * 100) / 100 : 0
+      average: d.validVillages > 0 ? Math.round((d.total / d.validVillages) * 100) / 100 : 0
     }));
 
   return {
+    isIndex,
     total,
-    average: Math.round((total / normalized.length) * 100) / 100,
+    average,
     min,
     nonZeroMin,
     max,
-    count: normalized.length,
+    count: mapped.length,
+    validCount: validRows.length,
+    missingCount,
     withFacility,
     withoutFacility,
     coveragePct,
     topVillage,
+    lowestVillage,
     ranking,
     binaryDistribution,
     byDistrict
@@ -241,12 +294,13 @@ export function computeQualitativeStats(rows, indicator) {
 
 /**
  * Dynamically derive clean legend/choropleth breaks from actual data range.
+ * Supports both integer counts and continuous decimal scores (e.g. IKG).
  */
 export function computeDynamicNumericBreaks(rows, indicator) {
   const safeRows = Array.isArray(rows) ? rows : [];
   const positiveValues = safeRows
-    .map((r) => Number(r[indicator?.dataKey]) || 0)
-    .filter((v) => v > 0);
+    .map((r) => parseNumericValue(r[indicator?.dataKey]))
+    .filter((v) => v !== null && v > 0);
 
   if (positiveValues.length === 0) {
     return [];
@@ -254,6 +308,27 @@ export function computeDynamicNumericBreaks(rows, indicator) {
 
   const maxVal = Math.max(...positiveValues);
   const minVal = Math.min(...positiveValues);
+  const hasDecimals =
+    (indicator?.decimals || 0) > 0 || positiveValues.some((v) => !Number.isInteger(v));
+
+  if (hasDecimals) {
+    if (Math.abs(maxVal - minVal) < 0.001) {
+      return [{ min: minVal, max: maxVal, label: formatNumberID(minVal, 2) }];
+    }
+    const steps = 4;
+    const step = (maxVal - minVal) / steps;
+    const breaks = [];
+    for (let i = 0; i < steps; i += 1) {
+      const start = i === 0 ? minVal : Math.round((minVal + step * i) * 100) / 100;
+      const end = i === steps - 1 ? maxVal : Math.round((minVal + step * (i + 1)) * 100) / 100;
+      breaks.push({
+        min: start,
+        max: end,
+        label: `${formatNumberID(start, 2)}–${formatNumberID(end, 2)}`
+      });
+    }
+    return breaks;
+  }
 
   if (maxVal <= 4) {
     const breaks = [];
@@ -325,6 +400,13 @@ export function computeDashboardOverview(rows) {
   const earlyWarningCount = safeRows.filter(
     (r) => String(r.status_peringatan_dini || '').toLowerCase() === 'ada'
   ).length;
+  const validIkgValues = safeRows
+    .map((r) => parseNumericValue(r.ikg_total))
+    .filter((v) => v !== null);
+  const avgIkgTotal =
+    validIkgValues.length > 0
+      ? Math.round((validIkgValues.reduce((s, v) => s + v, 0) / validIkgValues.length) * 100) / 100
+      : null;
 
   const totalAnalysisIndicators = CATEGORIES.reduce(
     (sum, cat) => sum + getIndicatorsForCategory(cat.key, { scope: 'analysis' }).length,
@@ -343,7 +425,7 @@ export function computeDashboardOverview(rows) {
     if (safeRows.length > 0) {
       if (cat.id === 'pendidikan') {
         highlightValue = `${formatNumberID(totalEducation)} unit`;
-        highlightLabel = 'Total TK, SD, SMP & SMA';
+        highlightLabel = 'Total TK, SD/Sederajat, SMP/Sederajat & SMA/Sederajat';
       } else if (cat.id === 'kesehatan') {
         highlightValue = `${formatNumberID(totalHealth)} faskes`;
         highlightLabel = 'Total RS & Puskesmas';
@@ -353,6 +435,9 @@ export function computeDashboardOverview(rows) {
       } else if (cat.id === 'lingkungan') {
         highlightValue = `${earlyWarningCount}/${safeRows.length} desa`;
         highlightLabel = 'Memiliki sistem peringatan dini';
+      } else if (cat.id === 'ikg') {
+        highlightValue = avgIkgTotal !== null ? `${formatNumberID(avgIkgTotal, 2)}` : '-';
+        highlightLabel = `Rata-rata IKG Total (${validIkgValues.length}/${safeRows.length} desa)`;
       }
     }
 
@@ -371,6 +456,8 @@ export function computeDashboardOverview(rows) {
     totalEducation,
     totalHealth,
     totalBts,
+    avgIkgTotal,
+    ikgDesaCount: validIkgValues.length,
     strongSignalPct: safeRows.length > 0 ? (strongSignalCount / safeRows.length) * 100 : 0,
     earlyWarningPct: safeRows.length > 0 ? (earlyWarningCount / safeRows.length) * 100 : 0,
     totalAnalysisIndicators,

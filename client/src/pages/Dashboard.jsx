@@ -65,7 +65,7 @@ function DistrictTooltip({ active, payload, label }) {
         Desa/Kelurahan: <strong>{row.villages}</strong>
       </Typography>
       <Typography variant="caption" display="block" color="text.secondary" className="tabular-nums">
-        Sekolah (TK–SMA): <strong>{row.educationTotal}</strong>
+        Sekolah (TK–SMA/Sederajat): <strong>{row.educationTotal}</strong>
       </Typography>
       <Typography variant="caption" display="block" color="text.secondary" className="tabular-nums">
         Menara BTS: <strong>{row.btsTotal}</strong>
@@ -105,7 +105,7 @@ export default function Dashboard({ onNavigate }) {
       {
         label: 'Satuan Pendidikan',
         value: formatNumberID(overview.totalEducation),
-        sub: 'TK, SD, SMP & SMA',
+        sub: 'TK, SD, SMP & SMA/Sederajat',
         icon: SchoolRounded,
         color: BRAND_TOKENS.bpsBlue
       },
@@ -194,8 +194,8 @@ export default function Dashboard({ onNavigate }) {
                   }}
                 >
                   Disajikan oleh <strong>{REGION.source}</strong> untuk memudahkan analisis kondisi pendidikan,
-                  kesehatan, infrastruktur konektivitas, dan mitigasi kebencanaan di seluruh desa dan kelurahan{' '}
-                  {REGION.name}, {REGION.province}.
+                  kesehatan, infrastruktur konektivitas, mitigasi kebencanaan, dan Indeks Kesulitan Geografis (IKG)
+                  di seluruh desa dan kelurahan {REGION.name}, {REGION.province}.
                 </Typography>
 
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ pt: 1, width: { xs: '100%', sm: 'auto' } }}>
@@ -395,14 +395,14 @@ export default function Dashboard({ onNavigate }) {
         </Container>
       </Box>
 
-      {/* Domain Categories Section */}
+      {/* Domain Categories Section — Responsive Grid (auto-spans trailing odd card) */}
       <Container maxWidth="xl" component="section" sx={{ py: { xs: 6, md: 8 }, maxWidth: '1360px !important' }}>
         <Box sx={{ mb: 4, maxWidth: '64ch' }}>
           <Typography variant="overline" sx={{ color: BRAND_TOKENS.bpsBlue, fontWeight: 700, letterSpacing: '0.08em' }}>
             DOMAIN INDIKATOR PODES {REGION.year}
           </Typography>
           <Typography variant="h2" sx={{ mt: 0.5, mb: 1, color: BRAND_TOKENS.bpsNavy }}>
-            Empat Fokus Analisis Potensi Desa
+            {overview.categorySummaries.length} Fokus Analisis Potensi Desa
           </Typography>
           <Typography variant="body1" color="text.secondary">
             Pilih kategori untuk langsung membuka ringkasan visualisasi, perbandingan antar desa, dan tabel data lengkap.
@@ -410,96 +410,101 @@ export default function Dashboard({ onNavigate }) {
         </Box>
 
         <Grid container spacing={2.5}>
-          {overview.categorySummaries.map((cat) => (
-            <Grid size={{ xs: 12, md: 6 }} key={cat.id}>
-              <Card
-                sx={{
-                  height: '100%',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  borderTop: `3px solid ${cat.accent}`,
-                  transition: 'border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease',
-                  '&:hover': {
-                    boxShadow: '0 10px 24px rgba(0, 43, 106, 0.1)',
-                    transform: 'translateY(-2px)'
-                  }
-                }}
-              >
-                <CardContent sx={{ p: 3, flex: 1, display: 'flex', flexDirection: 'column' }}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
+          {overview.categorySummaries.map((cat, idx) => {
+            const isTrailingOdd =
+              overview.categorySummaries.length % 2 === 1 &&
+              idx === overview.categorySummaries.length - 1;
+            return (
+              <Grid size={{ xs: 12, md: isTrailingOdd ? 12 : 6 }} key={cat.id}>
+                <Card
+                  sx={{
+                    height: '100%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    borderTop: `3px solid ${cat.accent}`,
+                    transition: 'border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease',
+                    '&:hover': {
+                      boxShadow: '0 10px 24px rgba(0, 43, 106, 0.1)',
+                      transform: 'translateY(-2px)'
+                    }
+                  }}
+                >
+                  <CardContent sx={{ p: 3, flex: 1, display: 'flex', flexDirection: 'column' }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
+                      <Box
+                        sx={{
+                          width: 44,
+                          height: 44,
+                          borderRadius: 2.5,
+                          bgcolor: `${cat.accent}18`,
+                          color: cat.accent,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center'
+                        }}
+                      >
+                        <CategoryIcon name={cat.iconName} />
+                      </Box>
+                      <Chip
+                        label={`${cat.indicatorCount} indikator analisis`}
+                        size="small"
+                        sx={{ bgcolor: BRAND_TOKENS.subtle, color: BRAND_TOKENS.textSecondary, fontWeight: 600 }}
+                      />
+                    </Box>
+
+                    <Typography variant="h4" sx={{ fontWeight: 700, mb: 1, color: BRAND_TOKENS.bpsNavy }}>
+                      {cat.key}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, flex: 1 }}>
+                      {cat.description}
+                    </Typography>
+
                     <Box
                       sx={{
-                        width: 44,
-                        height: 44,
-                        borderRadius: 2.5,
-                        bgcolor: `${cat.accent}18`,
-                        color: cat.accent,
+                        p: 1.5,
+                        mb: 2.5,
+                        borderRadius: 2,
+                        bgcolor: BRAND_TOKENS.canvas,
+                        border: `1px solid ${BRAND_TOKENS.border}`,
                         display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
+                        justifyContent: 'space-between',
+                        alignItems: 'baseline',
+                        gap: 1
                       }}
                     >
-                      <CategoryIcon name={cat.iconName} />
+                      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>
+                        {cat.highlightLabel || 'Ringkasan data'}
+                      </Typography>
+                      <Typography variant="subtitle2" className="tabular-nums" sx={{ fontWeight: 800, color: cat.accent }}>
+                        {loading ? <Skeleton width={64} /> : cat.highlightValue}
+                      </Typography>
                     </Box>
-                    <Chip
-                      label={`${cat.indicatorCount} indikator analisis`}
-                      size="small"
-                      sx={{ bgcolor: BRAND_TOKENS.subtle, color: BRAND_TOKENS.textSecondary, fontWeight: 600 }}
-                    />
-                  </Box>
 
-                  <Typography variant="h4" sx={{ fontWeight: 700, mb: 1, color: BRAND_TOKENS.bpsNavy }}>
-                    {cat.key}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, flex: 1 }}>
-                    {cat.description}
-                  </Typography>
-
-                  <Box
-                    sx={{
-                      p: 1.5,
-                      mb: 2.5,
-                      borderRadius: 2,
-                      bgcolor: BRAND_TOKENS.canvas,
-                      border: `1px solid ${BRAND_TOKENS.border}`,
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'baseline',
-                      gap: 1
-                    }}
-                  >
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>
-                      {cat.highlightLabel || 'Ringkasan data'}
-                    </Typography>
-                    <Typography variant="subtitle2" className="tabular-nums" sx={{ fontWeight: 800, color: cat.accent }}>
-                      {loading ? <Skeleton width={64} /> : cat.highlightValue}
-                    </Typography>
-                  </Box>
-
-                  <Box sx={{ mt: 'auto' }}>
-                    <Button
-                      variant="text"
-                      endIcon={<ArrowForwardRounded />}
-                      onClick={() =>
-                        onNavigate({
-                          page: PAGES.ANALYSIS,
-                          mode: VIEW_MODES.ANALISIS,
-                          category: cat.key
-                        })
-                      }
-                      sx={{
-                        px: 0,
-                        color: cat.accent,
-                        '&:hover': { bgcolor: 'transparent', textDecoration: 'underline', boxShadow: 'none' }
-                      }}
-                    >
-                      Eksplorasi {cat.shortLabel}
-                    </Button>
-                  </Box>
-                </CardContent>
-              </Card>
-            </Grid>
-          ))}
+                    <Box sx={{ mt: 'auto' }}>
+                      <Button
+                        variant="text"
+                        endIcon={<ArrowForwardRounded />}
+                        onClick={() =>
+                          onNavigate({
+                            page: PAGES.ANALYSIS,
+                            mode: VIEW_MODES.ANALISIS,
+                            category: cat.key
+                          })
+                        }
+                        sx={{
+                          px: 0,
+                          color: cat.accent,
+                          '&:hover': { bgcolor: 'transparent', textDecoration: 'underline', boxShadow: 'none' }
+                        }}
+                      >
+                        Eksplorasi {cat.shortLabel}
+                      </Button>
+                    </Box>
+                  </CardContent>
+                </Card>
+              </Grid>
+            );
+          })}
         </Grid>
       </Container>
 

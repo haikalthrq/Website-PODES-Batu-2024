@@ -69,7 +69,7 @@
       "id": "pendidikan",
       "key": "Pendidikan",
       "shortLabel": "Pendidikan",
-      "description": "Ketersediaan dan sebaran satuan pendidikan mulai jenjang TK, SD, SMP, hingga SMA per desa/kelurahan.",
+      "description": "Ketersediaan dan sebaran satuan pendidikan mulai jenjang TK, SD/Sederajat, SMP/Sederajat, hingga SMA/Sederajat per desa/kelurahan.",
       "iconName": "School",
       "accent": "#005aa9",
       "indicators": [
@@ -88,7 +88,7 @@
         {
           "key": "sd",
           "dataKey": "jumlah_sd",
-          "label": "Jumlah SD",
+          "label": "Jumlah SD/Sederajat",
           "type": "quantitative",
           "unit": "unit",
           "polarity": "positive",
@@ -100,7 +100,7 @@
         {
           "key": "smp",
           "dataKey": "jumlah_smp",
-          "label": "Jumlah SMP",
+          "label": "Jumlah SMP/Sederajat",
           "type": "quantitative",
           "unit": "unit",
           "polarity": "positive",
@@ -112,12 +112,24 @@
         {
           "key": "sma",
           "dataKey": "jumlah_sma",
-          "label": "Jumlah SMA",
+          "label": "Jumlah SMA/Sederajat",
           "type": "quantitative",
           "unit": "unit",
           "polarity": "positive",
           "inAnalysis": true,
           "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "total_pendidikan",
+          "dataKey": "total_fasilitas_pendidikan",
+          "label": "Total Fasilitas Pendidikan",
+          "type": "quantitative",
+          "unit": "unit",
+          "polarity": "positive",
+          "inAnalysis": false,
+          "inComparison": false,
           "inTable": true,
           "inMap": true
         }
@@ -455,6 +467,76 @@
           "inAnalysis": false,
           "inComparison": false,
           "inTable": false,
+          "inMap": true
+        }
+      ]
+    },
+    {
+      "id": "ikg",
+      "key": "Indeks Kesulitan Geografis (IKG)",
+      "shortLabel": "IKG",
+      "description": "Indeks Kesulitan Geografis (skala 0–100) yang mengukur kesulitan pelayanan dasar, infrastruktur, dan aksesibilitas pada 19 desa (5 kelurahan tidak dihitung IKG).",
+      "iconName": "Terrain",
+      "accent": "#b45309",
+      "indicators": [
+        {
+          "key": "ikg_total",
+          "dataKey": "ikg_total",
+          "label": "IKG Total",
+          "description": "Indeks Kesulitan Geografis Total yang mengukur tingkat kesulitan akses dan pembangunan wilayah desa.",
+          "type": "quantitative",
+          "aggregation": "average",
+          "decimals": 2,
+          "unit": "indeks",
+          "polarity": "negative",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "ikg_pelayanan_dasar",
+          "dataKey": "ikg_pelayanan_dasar",
+          "label": "IKG Pelayanan Dasar",
+          "description": "Dimensi kesulitan akses menuju layanan dasar pendidikan dan kesehatan.",
+          "type": "quantitative",
+          "aggregation": "average",
+          "decimals": 2,
+          "unit": "indeks",
+          "polarity": "negative",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "ikg_infrastruktur",
+          "dataKey": "ikg_infrastruktur",
+          "label": "IKG Infrastruktur",
+          "description": "Dimensi kesulitan kondisi infrastruktur desa seperti jalan, jembatan, dan utilitas.",
+          "type": "quantitative",
+          "aggregation": "average",
+          "decimals": 2,
+          "unit": "indeks",
+          "polarity": "negative",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "ikg_aksesibilitas",
+          "dataKey": "ikg_aksesibilitas",
+          "label": "IKG Aksesibilitas",
+          "description": "Dimensi kesulitan aksesibilitas geografis dan transportasi menuju pusat layanan.",
+          "type": "quantitative",
+          "aggregation": "average",
+          "decimals": 2,
+          "unit": "indeks",
+          "polarity": "negative",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": true,
           "inMap": true
         }
       ]

@@ -33,7 +33,12 @@ function ComparisonTooltip({ active, payload, label }) {
         <Box key={entry.dataKey} sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.25 }}>
           <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: entry.color }} />
           <Typography variant="caption" className="tabular-nums">
-            {entry.name}: <strong>{formatNumberID(entry.value)}</strong>
+            {entry.name}:{' '}
+            <strong>
+              {entry.value === null || entry.value === undefined
+                ? 'Tidak tersedia'
+                : formatNumberID(entry.value, 2)}
+            </strong>
           </Typography>
         </Box>
       ))}
@@ -50,12 +55,17 @@ export default function GroupedBarsComparisonChart({
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
+  const hasDecimals = useMemo(
+    () => series.some((s) => (s.decimals || 0) > 0 || s.data?.some((v) => typeof v === 'number' && !Number.isInteger(v))),
+    [series]
+  );
+
   const chartData = useMemo(
     () =>
       categories.map((category, idx) => {
         const point = { name: category };
         series.forEach((s) => {
-          point[s.name] = s.data[idx] ?? 0;
+          point[s.name] = s.data[idx] ?? null;
         });
         return point;
       }),
@@ -92,7 +102,7 @@ export default function GroupedBarsComparisonChart({
               tickLine={false}
             />
             <YAxis
-              allowDecimals={false}
+              allowDecimals={hasDecimals}
               tick={{ fontSize: 11, fill: BRAND_TOKENS.textSecondary }}
               axisLine={false}
               tickLine={false}

@@ -140,10 +140,17 @@ export function getSequentialColorsForBreaks(breakCount, polarity = 'positive') 
 
 /**
  * Resolve sequential color for numeric choropleth based on dynamic breaks.
+ * Distinguishes missing/N/A values (neutral slate) from explicit zero values (empty light gray).
  */
 export function getSequentialColor(value, breaks, polarity = 'positive') {
+  if (value === undefined || value === null || value === '') {
+    return SEMANTIC_COLORS.neutral;
+  }
   const num = Number(value);
-  if (!Number.isFinite(num) || num <= 0) {
+  if (!Number.isFinite(num)) {
+    return SEMANTIC_COLORS.neutral;
+  }
+  if (num <= 0) {
     return SEMANTIC_COLORS.empty;
   }
   const colors = getSequentialColorsForBreaks(breaks?.length || 1, polarity);

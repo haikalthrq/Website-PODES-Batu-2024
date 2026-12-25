@@ -11,6 +11,7 @@ const { getPodesData, getCatalog } = require('../shared/podesEngine');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5001;
+const HOST = process.env.HOST;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 // Load dataset into memory once at startup
@@ -122,9 +123,14 @@ app.use((error, req, res, next) => {
 });
 
 if (require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`PODES API Server listening on http://localhost:${PORT}`);
-  });
+  const onListen = () => {
+    console.log(`PODES API Server listening on http://${HOST || 'localhost'}:${PORT}`);
+  };
+  if (HOST) {
+    app.listen(PORT, HOST, onListen);
+  } else {
+    app.listen(PORT, onListen);
+  }
 }
 
 module.exports = app;

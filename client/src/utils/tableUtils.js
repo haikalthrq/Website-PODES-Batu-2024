@@ -5,8 +5,10 @@ export function localeTextCmp(a, b, locale = 'id') {
 }
 
 export function numberCmp(a, b) {
-  const numA = Number(a);
-  const numB = Number(b);
+  const isMissingA = a === undefined || a === null || a === '';
+  const isMissingB = b === undefined || b === null || b === '';
+  const numA = isMissingA ? -Infinity : Number(a);
+  const numB = isMissingB ? -Infinity : Number(b);
   const safeA = Number.isFinite(numA) ? numA : -Infinity;
   const safeB = Number.isFinite(numB) ? numB : -Infinity;
   return safeA - safeB;

@@ -72,6 +72,12 @@ function getCategoryIndicatorsMap({ onlyAnalysis = true } = {}) {
   return map;
 }
 
+function parseNumericValue(raw) {
+  if (raw === undefined || raw === null || raw === '') return null;
+  const num = Number(raw);
+  return Number.isFinite(num) ? num : null;
+}
+
 function isQuantitativeIndicator(indicatorIdentifier, sampleRows = []) {
   const found = findIndicator(indicatorIdentifier);
   if (found) return found.type === 'quantitative';
@@ -82,7 +88,7 @@ function isQuantitativeIndicator(indicatorIdentifier, sampleRows = []) {
 
 function calculateKPIs(rows, indicatorIdentifier) {
   if (!Array.isArray(rows) || rows.length === 0) {
-    return { total: 0, average: 0, max: 0, min: 0, count: 0 };
+    return { total: 0, average: 0, max: 0, min: 0, count: 0, validCount: 0, missingCount: 0 };
   }
 
   const indicatorMeta = findIndicator(indicatorIdentifier);
@@ -91,25 +97,57 @@ function calculateKPIs(rows, indicatorIdentifier) {
   const districtField = catalog.fields.district;
 
   if (isQuantitativeIndicator(field, rows)) {
-    const values = rows.map((row) => Number(row[field]) || 0);
-    const total = values.reduce((sum, v) => sum + v, 0);
+    const aggregation = indicatorMeta?.aggregation || 'sum';
+    const validEntries = rows
+      .map((row) => ({ row, value: parseNumericValue(row[field]) }))
+      .filter((entry) => entry.value !== null);
+
+    if (validEntries.length === 0) {
+      return {
+        type: 'quantitative',
+        aggregation,
+        total: 0,
+        average: 0,
+        max: 0,
+        min: 0,
+        count: rows.length,
+        validCount: 0,
+        missingCount: rows.length,
+        topVillage: null,
+        lowestVillage: null
+      };
+    }
+
+    const values = validEntries.map((entry) => entry.value);
+    const total = Math.round(values.reduce((sum, v) => sum + v, 0) * 100) / 100;
     const max = Math.max(...values);
     const min = Math.min(...values);
     const average = Math.round((total / values.length) * 100) / 100;
-    const topRow = rows.find((row) => (Number(row[field]) || 0) === max);
+    const topEntry = validEntries.find((entry) => entry.value === max);
+    const lowestEntry = validEntries.find((entry) => entry.value === min);
 
     return {
       type: 'quantitative',
+      aggregation,
       total,
       average,
       max,
       min,
       count: rows.length,
-      topVillage: topRow
+      validCount: validEntries.length,
+      missingCount: rows.length - validEntries.length,
+      topVillage: topEntry
         ? {
-            name: topRow[villageField],
-            kecamatan: topRow[districtField],
+            name: topEntry.row[villageField],
+            kecamatan: topEntry.row[districtField],
             value: max
+          }
+        : null,
+      lowestVillage: lowestEntry
+        ? {
+            name: lowestEntry.row[villageField],
+            kecamatan: lowestEntry.row[districtField],
+            value: min
           }
         : null
     };
@@ -155,8 +193,9 @@ function generateRankingData(rows, indicatorIdentifier, limit = 10) {
     .map((row) => ({
       nama_desa: row[villageField],
       nama_kecamatan: row[districtField],
-      value: Number(row[field]) || 0
+      value: parseNumericValue(row[field])
     }))
+    .filter((item) => item.value !== null)
     .sort((a, b) => b.value - a.value)
     .slice(0, limit);
 }
@@ -322,7 +361,7 @@ function buildMetadata(data) {
       categories: catalog.categories.map((c) => c.key),
       catalog,
       villages: data,
-      dataFields: Object.keys(data[0] || {})
+      dataFields: [...new Set(data.flatMap((row) => Object.keys(row || {})))]
     }
   };
 }
