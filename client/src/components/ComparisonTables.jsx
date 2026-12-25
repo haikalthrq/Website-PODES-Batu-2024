@@ -1,8 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
-  Accordion,
-  AccordionSummary,
-  AccordionDetails,
   Typography,
   Table,
   TableBody,
@@ -13,445 +10,157 @@ import {
   Paper,
   Box,
   Chip,
-  IconButton,
-  Tooltip,
   Button
 } from '@mui/material';
-import {
-  ExpandMore,
-  TableChart,
-  Analytics,
-  GetApp,
-  FileDownload
-} from '@mui/icons-material';
+import { FileDownloadRounded } from '@mui/icons-material';
+import { BRAND_TOKENS } from '../theme/theme';
+import { getSemanticCategoryColor } from '../theme/chartPalette';
+import { formatNumberID } from '../utils/indicatorAnalytics';
+import { exportRowsToCSV } from '../utils/exporters';
 
-/**
- * QuantitativeDataTable - Accordion table showing raw quantitative data
- * Village x Indicator matrix with proper formatting and export capability
- */
-const QuantitativeDataTable = ({ 
-  tableRows, 
-  tableColumns, 
-  title = 'Tabel Data Kuantitatif' 
-}) => {
-  const [expanded, setExpanded] = useState(false);
+export function ComparisonSummaryTable({
+  summaryData = [],
+  indicatorConfigs = [],
+  title = 'Tabel Ringkasan Perbandingan',
+  showTotal = false
+}) {
+  if (!summaryData.length || !indicatorConfigs.length) return null;
 
-  const handleChange = (event, isExpanded) => {
-    setExpanded(isExpanded);
+  const handleExport = () => {
+    const columns = [
+      { key: 'rank', label: 'No', accessor: (_, idx) => idx + 1 },
+      { key: 'desaKecamatan', label: 'Desa (Kecamatan)', dataKey: 'desaKecamatan' },
+      ...indicatorConfigs.map((ind) => ({
+        key: ind.key,
+        label: ind.label,
+        dataKey: ind.key
+      }))
+    ];
+    if (showTotal) {
+      columns.push({ key: 'total', label: 'Total', dataKey: 'total' });
+    }
+    const rowsWithRank = summaryData.map((r, i) => ({ ...r, rank: i + 1 }));
+    exportRowsToCSV(
+      rowsWithRank,
+      columns.map((c) => (c.key === 'rank' ? { key: 'rank', label: 'No', dataKey: 'rank' } : c)),
+      'perbandingan-antar-desa'
+    );
   };
 
   return (
-    <Accordion 
-      expanded={expanded} 
-      onChange={handleChange}
-      elevation={0}
-      sx={{ 
-        border: '1px solid #e5e7eb', 
-        borderRadius: 2,
-        mb: 2,
-        '&:before': {
-          display: 'none',
-        }
-      }}
-    >
-      <AccordionSummary
-        expandIcon={<ExpandMore />}
-        aria-controls="quantitative-data-content"
-        id="quantitative-data-header"
+    <Paper sx={{ overflow: 'hidden' }}>
+      <Box
         sx={{
-          backgroundColor: '#f8fafc',
-          borderRadius: expanded ? '8px 8px 0 0' : 2,
-          '& .MuiAccordionSummary-content': {
-            alignItems: 'center'
-          }
+          px: 2.5,
+          py: 1.75,
+          borderBottom: `1px solid ${BRAND_TOKENS.border}`,
+          bgcolor: BRAND_TOKENS.canvas,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 1.5
         }}
       >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1 }}>
-          <TableChart sx={{ color: '#6366f1' }} />
-          <Typography variant="h6" sx={{ fontWeight: 600 }}>
-            {title}
-          </Typography>
-          <Chip 
-            label={`${tableRows.length} desa`} 
-            size="small" 
-            color="primary" 
-            variant="outlined" 
-          />
-        </Box>
-      </AccordionSummary>
-      
-      <AccordionDetails sx={{ p: 0 }}>
-        <TableContainer 
-          component={Paper} 
-          elevation={0}
-          sx={{ 
-            maxHeight: 400,
-            '& .MuiTableHead-root': {
-              position: 'sticky',
-              top: 0,
-              zIndex: 1
-            }
-          }}
-        >
-          <Table stickyHeader size="medium">
-            <TableHead>
-              <TableRow>
-                {tableColumns.map((column) => (
-                  <TableCell
-                    key={column.key}
-                    align={column.align}
-                    sx={{
-                      fontWeight: 600,
-                      backgroundColor: '#f1f5f9',
-                      color: '#374151',
-                      borderBottom: '2px solid #e5e7eb'
-                    }}
-                  >
-                    {column.label}
-                  </TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {tableRows.map((row, index) => (
-                <TableRow
-                  key={index}
-                  sx={{
-                    '&:nth-of-type(odd)': {
-                      backgroundColor: '#fafafa'
-                    },
-                    '&:hover': {
-                      backgroundColor: '#f3f4f6'
-                    }
-                  }}
-                >
-                  {tableColumns.map((column) => (
-                    <TableCell
-                      key={column.key}
-                      align={column.align}
-                      sx={{
-                        py: 1.5,
-                        fontSize: '0.875rem'
-                      }}
-                    >
-                      {column.align === 'right' && typeof row[column.key] === 'number'
-                        ? row[column.key].toLocaleString('id-ID')
-                        : row[column.key] || 'N/A'}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-        
-        <Box
-          sx={{
-            p: 2,
-            backgroundColor: '#f8fafc',
-            borderTop: '1px solid #e5e7eb',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center'
-          }}
-        >
-          <Typography variant="caption" color="text.secondary">
-            📋 Menampilkan data mentah untuk {tableRows.length} desa yang dipilih
-          </Typography>
-          <Tooltip title="Export tabel (fitur akan datang)">
-            <IconButton size="small" disabled>
-              <GetApp />
-            </IconButton>
-          </Tooltip>
-        </Box>
-      </AccordionDetails>
-    </Accordion>
-  );
-};
-
-/**
- * ComparisonSummaryTable - Accordion table showing comparison summary
- * Includes totals and rankings for easy comparison with Excel download
- */
-const ComparisonSummaryTable = ({ 
-  summaryData, 
-  indicatorConfigs,
-  title = 'Ringkasan Lengkap Perbandingan',
-  showTotal = true, // New prop to control total column visibility
-  hasQualitativeData = false // New prop to indicate qualitative data
-}) => {
-  const [expanded, setExpanded] = useState(false);
-
-  const handleChange = (event, isExpanded) => {
-    setExpanded(isExpanded);
-  };
-
-  const handleDownloadExcel = () => {
-    // Create CSV content
-    const headers = ['Peringkat', 'Desa (Kecamatan)', ...indicatorConfigs.map(ind => ind.label)];
-    if (showTotal) headers.push('Total');
-    
-    const csvContent = [
-      headers.join(','),
-      ...summaryData.map((row, index) => {
-        const rowData = [
-          index + 1,
-          `"${row.desaKecamatan}"`,
-          ...indicatorConfigs.map(ind => row[ind.key] || (hasQualitativeData ? '"-"' : 0))
-        ];
-        if (showTotal) rowData.push(row.total || 0);
-        return rowData.join(',');
-      })
-    ].join('\n');
-
-    // Create and download file
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', `ringkasan_perbandingan_desa_${new Date().toISOString().split('T')[0]}.csv`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  const getRankingColor = (index) => {
-    switch(index) {
-      case 0: return '#d4af37'; // Gold
-      case 1: return '#c0c0c0'; // Silver
-      case 2: return '#cd7f32'; // Bronze
-      default: return '#6b7280'; // Default gray
-    }
-  };
-
-  const getRankingIcon = (index) => {
-    switch(index) {
-      case 0: return '🥇';
-      case 1: return '🥈';
-      case 2: return '🥉';
-      default: return `#${index + 1}`;
-    }
-  };
-
-  return (
-    <Accordion 
-      expanded={expanded} 
-      onChange={handleChange}
-      elevation={0}
-      sx={{ 
-        border: '1px solid #e5e7eb', 
-        borderRadius: 2,
-        mb: 2,
-        '&:before': {
-          display: 'none',
-        }
-      }}
-    >
-      <AccordionSummary
-        expandIcon={<ExpandMore />}
-        aria-controls="summary-data-content"
-        id="summary-data-header"
-        sx={{
-          backgroundColor: '#f8fafc',
-          borderRadius: expanded ? '8px 8px 0 0' : 2,
-          '& .MuiAccordionSummary-content': {
-            alignItems: 'center'
-          }
-        }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1 }}>
-          <Analytics sx={{ color: '#f59e0b' }} />
-          <Typography variant="h6" sx={{ fontWeight: 600 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
             {title}
           </Typography>
           {showTotal && (
-            <Chip 
-              label="Diurutkan berdasarkan total" 
-              size="small" 
-              color="warning" 
-              variant="outlined" 
-            />
-          )}
-          {hasQualitativeData && (
-            <Chip 
-              label="Data kualitatif" 
-              size="small" 
-              color="info" 
-              variant="outlined" 
+            <Chip
+              label="Diurutkan berdasarkan total"
+              size="small"
+              sx={{ bgcolor: BRAND_TOKENS.primarySoft, color: BRAND_TOKENS.primary, fontWeight: 600 }}
             />
           )}
         </Box>
-      </AccordionSummary>
-      
-      <AccordionDetails sx={{ p: 0 }}>
-        <TableContainer 
-          component={Paper} 
-          elevation={0}
-          sx={{ 
-            maxHeight: 400,
-            '& .MuiTableHead-root': {
-              position: 'sticky',
-              top: 0,
-              zIndex: 1
-            }
-          }}
+        <Button
+          size="small"
+          variant="outlined"
+          startIcon={<FileDownloadRounded />}
+          onClick={handleExport}
+          sx={{ bgcolor: BRAND_TOKENS.surface }}
         >
-          <Table stickyHeader size="medium">
-            <TableHead>
-              <TableRow>
+          Unduh CSV
+        </Button>
+      </Box>
+
+      <TableContainer
+        tabIndex={0}
+        role="region"
+        aria-label={title}
+        sx={{ maxHeight: 420 }}
+        className="custom-scroll"
+      >
+        <Table stickyHeader size="small">
+          <TableHead>
+            <TableRow>
+              <TableCell sx={{ width: 64 }}>#</TableCell>
+              <TableCell sx={{ minWidth: 200 }}>Desa (Kecamatan)</TableCell>
+              {indicatorConfigs.map((ind) => (
                 <TableCell
-                  sx={{
-                    fontWeight: 600,
-                    backgroundColor: '#f1f5f9',
-                    color: '#374151',
-                    borderBottom: '2px solid #e5e7eb'
-                  }}
+                  key={ind.key}
+                  align={ind.type === 'quantitative' ? 'right' : 'left'}
+                  sx={{ minWidth: 140 }}
                 >
-                  Peringkat
+                  {ind.label}
                 </TableCell>
-                <TableCell
-                  sx={{
-                    fontWeight: 600,
-                    backgroundColor: '#f1f5f9',
-                    color: '#374151',
-                    borderBottom: '2px solid #e5e7eb'
-                  }}
-                >
-                  Desa (Kecamatan)
+              ))}
+              {showTotal && (
+                <TableCell align="right" sx={{ minWidth: 100, color: BRAND_TOKENS.primary }}>
+                  Total
                 </TableCell>
-                {indicatorConfigs.map((indicator) => (
-                  <TableCell
-                    key={indicator.key}
-                    align={hasQualitativeData ? "left" : "right"}
-                    sx={{
-                      fontWeight: 600,
-                      backgroundColor: '#f1f5f9',
-                      color: '#374151',
-                      borderBottom: '2px solid #e5e7eb'
-                    }}
-                  >
-                    {indicator.label}
-                  </TableCell>
-                ))}
+              )}
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {summaryData.map((row, idx) => (
+              <TableRow key={row.id || row.desa} hover>
+                <TableCell className="tabular-nums" sx={{ fontWeight: 700, color: BRAND_TOKENS.textSecondary }}>
+                  {idx + 1}
+                </TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>{row.desaKecamatan}</TableCell>
+                {indicatorConfigs.map((ind) => {
+                  const val = row[ind.key];
+                  if (ind.type === 'quantitative') {
+                    return (
+                      <TableCell key={ind.key} align="right" className="tabular-nums">
+                        {formatNumberID(val)}
+                      </TableCell>
+                    );
+                  }
+                  const color = getSemanticCategoryColor(val, { polarity: ind.polarity || 'positive' });
+                  return (
+                    <TableCell key={ind.key}>
+                      <Chip
+                        size="small"
+                        label={val || '-'}
+                        sx={{
+                          bgcolor: `${color}16`,
+                          color,
+                          fontWeight: 600,
+                          fontSize: '0.75rem'
+                        }}
+                      />
+                    </TableCell>
+                  );
+                })}
                 {showTotal && (
                   <TableCell
                     align="right"
-                    sx={{
-                      fontWeight: 600,
-                      backgroundColor: '#fef3c7',
-                      color: '#d97706',
-                      borderBottom: '2px solid #f59e0b'
-                    }}
+                    className="tabular-nums"
+                    sx={{ fontWeight: 800, color: BRAND_TOKENS.primary, bgcolor: BRAND_TOKENS.primarySoft }}
                   >
-                    Total
+                    {formatNumberID(row.total)}
                   </TableCell>
                 )}
               </TableRow>
-            </TableHead>
-            <TableBody>
-              {summaryData.map((row, index) => (
-                <TableRow
-                  key={row.desa}
-                  sx={{
-                    '&:nth-of-type(odd)': {
-                      backgroundColor: '#fafafa'
-                    },
-                    '&:hover': {
-                      backgroundColor: '#f3f4f6'
-                    },
-                    ...(index < 3 && {
-                      backgroundColor: `${getRankingColor(index)}08`,
-                      '&:hover': {
-                        backgroundColor: `${getRankingColor(index)}15`
-                      }
-                    })
-                  }}
-                >
-                  <TableCell sx={{ py: 1.5 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Typography
-                        variant="body2"
-                        sx={{
-                          fontWeight: 600,
-                          color: getRankingColor(index)
-                        }}
-                      >
-                        {getRankingIcon(index)}
-                      </Typography>
-                    </Box>
-                  </TableCell>
-                  <TableCell sx={{ py: 1.5, fontWeight: 500 }}>
-                    {row.desaKecamatan}
-                  </TableCell>
-                  {indicatorConfigs.map((indicator) => (
-                    <TableCell 
-                      key={indicator.key} 
-                      align={hasQualitativeData ? "left" : "right"} 
-                      sx={{ py: 1.5 }}
-                    >
-                      {hasQualitativeData 
-                        ? (row[indicator.key] || '-')
-                        : (row[indicator.key]?.toLocaleString('id-ID') || 0)
-                      }
-                    </TableCell>
-                  ))}
-                  {showTotal && (
-                    <TableCell
-                      align="right"
-                      sx={{
-                        py: 1.5,
-                        fontWeight: 600,
-                        color: '#d97706',
-                        backgroundColor: '#fef3c7'
-                      }}
-                    >
-                      {row.total?.toLocaleString('id-ID') || 0}
-                    </TableCell>
-                  )}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-        
-        <Box
-          sx={{
-            p: 2,
-            backgroundColor: '#f8fafc',
-            borderTop: '1px solid #e5e7eb',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center'
-          }}
-        >
-          <Typography variant="caption" color="text.secondary">
-            {hasQualitativeData 
-              ? "📋 Perbandingan data kualitatif antar desa yang dipilih"
-              : "🏆 Ringkasan perbandingan diurutkan berdasarkan total nilai tertinggi"
-            }
-          </Typography>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<FileDownload />}
-            onClick={handleDownloadExcel}
-            sx={{
-              textTransform: 'none',
-              borderColor: '#10b981',
-              color: '#10b981',
-              '&:hover': {
-                borderColor: '#059669',
-                backgroundColor: 'rgba(16, 185, 129, 0.1)'
-              }
-            }}
-          >
-            Download Excel
-          </Button>
-        </Box>
-      </AccordionDetails>
-    </Accordion>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </Paper>
   );
-};
+}
 
-export { ComparisonSummaryTable };
+export default ComparisonSummaryTable;

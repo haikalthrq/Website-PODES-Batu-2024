@@ -1,0 +1,6 @@
+{
+  "name": "podes-batu-api",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Vercel serverless API handlers for PODES Kota Batu 2024 Dashboard"
+}

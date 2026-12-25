@@ -1,58 +1,80 @@
 import React from 'react';
-import { Grid, Card, CardContent, Typography } from '@mui/material';
+import { Grid, Card, CardContent, Typography, Skeleton, Box } from '@mui/material';
+import { BRAND_TOKENS } from '../theme/theme';
+import { formatNumberID } from '../utils/indicatorAnalytics';
 
-const Metric = ({ label, value, sub }) => (
-  <Card variant="outlined">
-    <CardContent>
-      <Typography variant="body2" color="text.secondary">{label}</Typography>
-      <Typography variant="h5" sx={{ fontWeight: 700 }}>{value}</Typography>
-      {sub && <Typography variant="caption" color="text.secondary">{sub}</Typography>}
-    </CardContent>
-  </Card>
-);
+function MetricCard({ label, value, sub, accent = BRAND_TOKENS.primary, loading }) {
+  return (
+    <Card
+      sx={{
+        height: '100%',
+        borderLeft: `3px solid ${accent}`
+      }}
+    >
+      <CardContent sx={{ p: 2.25, '&:last-child': { pb: 2.25 } }}>
+        <Typography variant="caption" sx={{ color: BRAND_TOKENS.textSecondary, fontWeight: 600 }}>
+          {label}
+        </Typography>
+        <Typography
+          variant="h4"
+          className="tabular-nums"
+          sx={{ fontWeight: 800, color: BRAND_TOKENS.textPrimary, mt: 0.5, lineHeight: 1.2 }}
+        >
+          {loading ? <Skeleton width="55%" /> : value}
+        </Typography>
+        {sub && (
+          <Typography variant="caption" sx={{ color: BRAND_TOKENS.textMuted, display: 'block', mt: 0.5 }}>
+            {loading ? <Skeleton width="75%" /> : sub}
+          </Typography>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
-const KPICards = ({ analysisData }) => {
-  if (!analysisData) return null;
+export default function KPICards({ summary, loading = false }) {
+  if (!summary) return null;
 
-  // Handle summary type for "Semua" indicator
-  if (analysisData.type === 'summary') {
-    const { total_villages, total_kecamatan, category, indicators_count } = analysisData.kpis || {};
-    return (
-      <Grid container spacing={2} sx={{ mb: 2 }}>
-        <Grid size={{ xs: 12, sm: 3 }}><Metric label="Total Desa" value={total_villages ?? '-'} /></Grid>
-        <Grid size={{ xs: 12, sm: 3 }}><Metric label="Total Kecamatan" value={total_kecamatan ?? '-'} /></Grid>
-        <Grid size={{ xs: 12, sm: 3 }}><Metric label="Kategori" value={category ?? '-'} /></Grid>
-        <Grid size={{ xs: 12, sm: 3 }}><Metric label="Jumlah Indikator" value={indicators_count ?? '-'} /></Grid>
+  return (
+    <Box sx={{ mb: 3 }}>
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 6, sm: 3 }}>
+          <MetricCard
+            label="Desa Dianalisis"
+            value={formatNumberID(summary.totalVillages)}
+            sub={summary.scopeLabel}
+            accent={BRAND_TOKENS.primary}
+            loading={loading}
+          />
+        </Grid>
+        <Grid size={{ xs: 6, sm: 3 }}>
+          <MetricCard
+            label="Kecamatan Tercakup"
+            value={formatNumberID(summary.totalDistricts)}
+            sub="Wilayah administratif"
+            accent={BRAND_TOKENS.secondary}
+            loading={loading}
+          />
+        </Grid>
+        <Grid size={{ xs: 6, sm: 3 }}>
+          <MetricCard
+            label="Kategori Aktif"
+            value={summary.categoryShortLabel}
+            sub={summary.categoryKey}
+            accent="#2563eb"
+            loading={loading}
+          />
+        </Grid>
+        <Grid size={{ xs: 6, sm: 3 }}>
+          <MetricCard
+            label="Indikator Tersedia"
+            value={formatNumberID(summary.indicatorsCount)}
+            sub={summary.indicatorModeLabel}
+            accent="#059669"
+            loading={loading}
+          />
+        </Grid>
       </Grid>
-    );
-  }
-
-  if (analysisData.type === 'overview') {
-    return (
-      <Grid container spacing={2} sx={{ mb: 2 }}>
-        <Grid size={{ xs: 12, sm: 4 }}><Metric label="Total Desa" value={analysisData.total_villages} /></Grid>
-        <Grid size={{ xs: 12, sm: 4 }}><Metric label="Total Kecamatan" value={analysisData.total_kecamatan} /></Grid>
-        <Grid size={{ xs: 12, sm: 4 }}><Metric label="Jumlah Indikator" value={analysisData.indicators_count} /></Grid>
-      </Grid>
-    );
-  }
-
-  if (analysisData.type === 'quantitative') {
-    const { total, max, min, top } = analysisData.kpis || {};
-    return (
-      <Grid container spacing={2} sx={{ mb: 2 }}>
-        <Grid size={{ xs: 12, sm: 4 }}><Metric label="Total" value={total ?? '-'} /></Grid>
-        <Grid size={{ xs: 12, sm: 4 }}><Metric label="Maks" value={max ?? '-'} /></Grid>
-        <Grid size={{ xs: 12, sm: 4 }}><Metric label="Min" value={min ?? '-'} sub={top ? `${top.nama_desa}` : undefined} /></Grid>
-      </Grid>
-    );
-  }
-
-  if (analysisData.type === 'qualitative') {
-    return null;
-  }
-
-  return null;
-};
-
-export default KPICards;
+    </Box>
+  );
+}

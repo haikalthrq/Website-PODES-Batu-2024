@@ -1,152 +1,121 @@
 import { useMemo } from 'react';
-import { getComparisonConfig } from '../config/categories.config';
+import {
+  FIELDS,
+  getCategoryByKey,
+  getIndicatorsForCategory
+} from '../config/catalog';
+import { COMPARISON_LIMITS } from '../constants';
+import { SERIES_PALETTE } from '../theme/chartPalette';
 
 /**
- * useComparisonData - Custom hook for preparing comparison chart and table data
- * Memoized to prevent unnecessary re-computations
- * @param {Array} dataset - Village data array
- * @param {Array} selectedVillages - Selected village objects
- * @param {Array} selectedIndicators - Selected indicator keys
- * @param {string} categoryKey - Current category key
- * @returns {Object} Processed data for charts and tables
+ * Generalized comparison data hook driven 100% by shared catalog.
+ * Supports pure quantitative, pure qualitative, and mixed indicator sets seamlessly.
  */
-const useComparisonData = (dataset, selectedVillages, selectedIndicators, categoryKey) => {
+export default function useComparisonData(
+  dataset,
+  selectedVillages,
+  selectedIndicators,
+  categoryKey
+) {
   return useMemo(() => {
-    if (!dataset || !selectedVillages.length || !selectedIndicators.length) {
-      return {
-        series: [],
-        categories: [],
-        tableRows: [],
-        tableColumns: [],
-        summaryData: [],
-        isValidForComparison: false,
-        hasQualitativeData: false
-      };
+    const empty = {
+      series: [],
+      categories: [],
+      summaryData: [],
+      indicatorConfigs: [],
+      quantitativeIndicators: [],
+      hasQuantitativeData: false,
+      hasQualitativeData: false,
+      isValidForComparison: false
+    };
+
+    if (!Array.isArray(dataset) || !selectedVillages.length || !selectedIndicators.length) {
+      return empty;
     }
 
-    const categoryConfig = getComparisonConfig(categoryKey);
-    if (!categoryConfig) {
-      return {
-        series: [],
-        categories: [],
-        tableRows: [],
-        tableColumns: [],
-        summaryData: [],
-        isValidForComparison: false,
-        hasQualitativeData: false
-      };
-    }
+    const category = getCategoryByKey(categoryKey);
+    if (!category) return empty;
 
-    // Check if this category has qualitative data
-    const hasQualitativeData = categoryConfig.hasQualitativeData || false;
+    const idField = FIELDS.id;
+    const villageField = FIELDS.village;
+    const districtField = FIELDS.district;
 
-    // Filter dataset to only selected villages
-    const selectedVillageIds = selectedVillages.map(v => v.id_desa);
-    const filteredData = dataset.filter(row => 
-      selectedVillageIds.includes(row.id_desa)
+    const availableIndicators = getIndicatorsForCategory(category.key, { scope: 'comparison' });
+    const indicatorConfigs = selectedIndicators
+      .map((key, idx) => {
+        const found = availableIndicators.find((ind) => ind.key === key);
+        if (!found) return null;
+        return {
+          ...found,
+          color: SERIES_PALETTE[idx % SERIES_PALETTE.length]
+        };
+      })
+      .filter(Boolean);
+
+    if (indicatorConfigs.length === 0) return empty;
+
+    const quantitativeIndicators = indicatorConfigs.filter((ind) => ind.type === 'quantitative');
+    const qualitativeIndicators = indicatorConfigs.filter((ind) => ind.type === 'qualitative');
+    const hasQuantitativeData = quantitativeIndicators.length > 0;
+    const hasQualitativeData = qualitativeIndicators.length > 0;
+
+    const rowById = new Map(dataset.map((row) => [row[idField], row]));
+    const villageLabels = selectedVillages.map(
+      (v) => `${v[villageField]} (${v[districtField]})`
     );
 
-    // Create village label mapping for charts
-    const villageLabels = selectedVillages.map(village => 
-      `${village.nama_desa} (${village.nama_kecamatan})`
-    );
+    const series = quantitativeIndicators.map((ind) => ({
+      name: ind.label,
+      color: ind.color,
+      data: selectedVillages.map((v) => {
+        const row = rowById.get(v[idField]);
+        return row ? Number(row[ind.dataKey]) || 0 : 0;
+      })
+    }));
 
-    // Get indicator configurations
-    const indicatorConfigs = selectedIndicators.map(indicatorKey => 
-      categoryConfig.indicators.find(indicator => indicator.key === indicatorKey)
-    ).filter(Boolean);
-
-    // Prepare chart series data
-    const series = indicatorConfigs.map(indicator => {
-      const seriesData = selectedVillages.map(village => {
-        const villageData = filteredData.find(row => row.id_desa === village.id_desa);
-        return villageData ? indicator.accessor(villageData) : 0;
-      });
-
-      return {
-        name: indicator.label,
-        data: seriesData,
-        color: indicator.color
-      };
-    });
-
-    // Prepare quantitative data table rows
-    const tableRows = filteredData.map(row => {
-      const rowData = {
-        desa: row.nama_desa,
-        kecamatan: row.nama_kecamatan,
-        desaKecamatan: `${row.nama_desa} (${row.nama_kecamatan})`
-      };
-
-      // Add indicator values to row
-      indicatorConfigs.forEach(indicator => {
-        rowData[indicator.key] = indicator.accessor(row);
-      });
-
-      return rowData;
-    });
-
-    // Prepare table columns for quantitative data table
-    const tableColumns = [
-      { key: 'desaKecamatan', label: 'Desa (Kecamatan)', align: 'left' },
-      ...indicatorConfigs.map(indicator => ({
-        key: indicator.key,
-        label: indicator.label,
-        align: 'right'
-      }))
-    ];
-
-    // Prepare summary data for comparison summary table
-    const summaryData = selectedVillages.map((village, index) => {
-      const villageData = filteredData.find(row => row.id_desa === village.id_desa);
+    const summaryData = selectedVillages.map((v, idx) => {
+      const row = rowById.get(v[idField]);
       const summaryRow = {
-        no: index + 1,
-        desa: village.nama_desa,
-        kecamatan: village.nama_kecamatan,
-        desaKecamatan: `${village.nama_desa} (${village.nama_kecamatan})`
+        no: idx + 1,
+        id: v[idField],
+        desa: v[villageField],
+        kecamatan: v[districtField],
+        desaKecamatan: `${v[villageField]} (${v[districtField]})`
       };
 
-      // Add indicator values and calculate total (only for quantitative data)
       let total = 0;
-      indicatorConfigs.forEach(indicator => {
-        const value = villageData ? indicator.accessor(villageData) : (hasQualitativeData ? '-' : 0);
-        summaryRow[indicator.key] = value;
-        
-        // Only add to total if it's a number (quantitative data)
-        if (!hasQualitativeData && typeof value === 'number') {
-          total += value;
+      for (const ind of indicatorConfigs) {
+        if (ind.type === 'quantitative') {
+          const val = row ? Number(row[ind.dataKey]) || 0 : 0;
+          summaryRow[ind.key] = val;
+          total += val;
+        } else {
+          summaryRow[ind.key] = row?.[ind.dataKey] ?? '-';
         }
-      });
+      }
 
-      if (!hasQualitativeData) {
+      if (hasQuantitativeData && !hasQualitativeData) {
         summaryRow.total = total;
-        summaryRow.average = total / indicatorConfigs.length;
       }
 
       return summaryRow;
     });
 
-    // Sort summary data by total (descending) only for quantitative data
-    if (!hasQualitativeData) {
-      summaryData.sort((a, b) => b.total - a.total);
+    if (hasQuantitativeData && !hasQualitativeData) {
+      summaryData.sort((a, b) => (b.total ?? 0) - (a.total ?? 0));
     }
 
     return {
       series,
       categories: villageLabels,
-      tableRows,
-      tableColumns,
       summaryData,
       indicatorConfigs,
+      quantitativeIndicators,
+      hasQuantitativeData,
       hasQualitativeData,
-      isValidForComparison: selectedVillages.length >= 1 && selectedIndicators.length >= 2,
-      stats: {
-        totalVillages: selectedVillages.length,
-        totalIndicators: selectedIndicators.length,
-        categoryTitle: categoryConfig.title
-      }
+      isValidForComparison:
+        selectedVillages.length >= COMPARISON_LIMITS.MIN_VILLAGES &&
+        selectedIndicators.length >= COMPARISON_LIMITS.MIN_INDICATORS
     };
   }, [dataset, selectedVillages, selectedIndicators, categoryKey]);
-};
-
-export default useComparisonData;
+}

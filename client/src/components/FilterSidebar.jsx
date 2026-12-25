@@ -1,362 +1,251 @@
 import React from 'react';
-import { Box, Drawer, Toolbar, Typography, Divider, FormControl, InputLabel, Select, MenuItem, Button, Stack } from '@mui/material';
+import {
+  Box,
+  Drawer,
+  Typography,
+  FormControl,
+  Select,
+  MenuItem,
+  Button,
+  Stack,
+  IconButton,
+  Divider
+} from '@mui/material';
+import {
+  InsightsRounded,
+  MapRounded,
+  TuneRounded,
+  RestartAltRounded,
+  CloseRounded
+} from '@mui/icons-material';
+import { INDICATOR_ALL, VIEW_MODES } from '../constants';
+import { BRAND_TOKENS } from '../theme/theme';
 
-const drawerWidth = 300;
+const SIDEBAR_WIDTH = 292;
 
-const FilterSidebar = ({
+export default function FilterSidebar({
   open,
   onClose,
   mobile,
   filters,
   onChange,
   onReset,
-  categories,
-  getIndicatorsForCategory,
-  kecamatanList,
-  desaList,
+  categories = [],
+  indicatorOptions = [],
+  kecamatanList = [],
+  desaList = [],
   viewMode,
   onViewModeChange
-}) => {
-  // Debug logging
-  console.log('[FilterSidebar] Received filters:', filters);
-  console.log('[FilterSidebar] filters.indicator value:', filters.indicator);
-  
-  // Remove "Semua" option from categories - use specific categories only
-  const categoryOptions = categories || [];
-  const content = (
-    <Box sx={{ width: mobile ? '100%' : drawerWidth, p: 3 }} role="presentation">
-      <Stack spacing={3}>
-        {/* View Mode Toggle */}
-        <Box>
-          <Typography variant="subtitle2" sx={{ 
-            fontWeight: 600, 
-            mb: 1.5, 
-            color: '#374151',
-            fontSize: '0.875rem'
-          }}>
-            Mode Tampilan
-          </Typography>
-          <Stack direction="row" spacing={1}>
-            <Button
-              fullWidth
-              variant={viewMode === 'analisis' ? 'contained' : 'outlined'}
-              onClick={() => onViewModeChange && onViewModeChange('analisis')}
-              sx={{
-                py: 1.5,
-                borderRadius: 2,
-                textTransform: 'none',
-                fontWeight: 600,
-                fontSize: '0.9rem',
-                ...(viewMode === 'analisis' ? {
-                  bgcolor: '#2563eb',
-                  color: 'white',
-                  '&:hover': {
-                    bgcolor: '#1d4ed8'
-                  }
-                } : {
-                  borderColor: '#d1d5db',
-                  color: '#6b7280',
-                  '&:hover': {
-                    borderColor: '#2563eb',
-                    bgcolor: '#f3f4f6',
-                    color: '#2563eb'
-                  }
-                })
-              }}
-            >
-              Mode Analisis
-            </Button>
-            <Button
-              fullWidth
-              variant={viewMode === 'peta' ? 'contained' : 'outlined'}
-              onClick={() => onViewModeChange && onViewModeChange('peta')}
-              sx={{
-                py: 1.5,
-                borderRadius: 2,
-                textTransform: 'none',
-                fontWeight: 600,
-                fontSize: '0.9rem',
-                ...(viewMode === 'peta' ? {
-                  bgcolor: '#10b981',
-                  color: 'white',
-                  '&:hover': {
-                    bgcolor: '#059669'
-                  }
-                } : {
-                  borderColor: '#d1d5db',
-                  color: '#6b7280',
-                  '&:hover': {
-                    borderColor: '#10b981',
-                    bgcolor: '#f3f4f6',
-                    color: '#10b981'
-                  }
-                })
-              }}
-            >
-              Peta Geospasial
-            </Button>
-          </Stack>
-        </Box>
-
-        {/* Show other filters only in 'analisis' mode */}
-        {viewMode === 'analisis' && (
-          <>
-            {/* Category Filter */}
-        <Box>
-          <Typography variant="subtitle2" sx={{ 
-            fontWeight: 600, 
-            mb: 1.5, 
-            color: '#374151',
-            fontSize: '0.875rem'
-          }}>
-            📊 Filter Kategori Utama
-          </Typography>
-          <FormControl fullWidth>
-            <Select
-              value={filters.category}
-              onChange={(e) => onChange('category', e.target.value)}
-              size="small"
-              sx={{
-                bgcolor: 'background.paper',
-                '& .MuiOutlinedInput-root': {
-                  borderRadius: 2,
-                  '&:hover fieldset': {
-                    borderColor: '#2563eb',
-                  },
-                  '&.Mui-focused fieldset': {
-                    borderColor: '#2563eb',
-                  }
-                }
-              }}
-              displayEmpty
-            >
-              {categoryOptions.map((c) => (
-                <MenuItem key={c} value={c}>{c}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Box>
-
-        {/* Indicator Filter */}
-        <Box>
-          <Typography variant="subtitle2" sx={{ 
-            fontWeight: 600, 
-            mb: 1.5, 
-            color: '#374151',
-            fontSize: '0.875rem'
-          }}>
-            📈 Filter Indikator Spesifik
-          </Typography>
-          <FormControl fullWidth>
-            <Select
-              value={filters.indicator}
-              onChange={(e) => onChange('indicator', e.target.value)}
-              size="small"
-              sx={{
-                bgcolor: 'background.paper',
-                '& .MuiOutlinedInput-root': {
-                  borderRadius: 2,
-                  '&:hover fieldset': {
-                    borderColor: '#2563eb',
-                  },
-                  '&.Mui-focused fieldset': {
-                    borderColor: '#2563eb',
-                  }
-                }
-              }}
-              displayEmpty
-            >
-              <MenuItem value="Semua">
-                <em>📊 Semua Indikator {filters.category}</em>
-              </MenuItem>
-              {Object.entries(getIndicatorsForCategory(filters.category) || {}).map(([key, label]) => (
-                <MenuItem key={key} value={key}>{label}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Box>
-
-        {/* Kecamatan Filter */}
-        <Box>
-          <Typography variant="subtitle2" sx={{ 
-            fontWeight: 600, 
-            mb: 1.5, 
-            color: '#374151',
-            fontSize: '0.875rem'
-          }}>
-            🏛️ Filter Kecamatan
-          </Typography>
-          <FormControl fullWidth>
-            <Select
-              value={filters.kecamatan}
-              onChange={(e) => onChange('kecamatan', e.target.value)}
-              size="small"
-              sx={{
-                bgcolor: 'background.paper',
-                '& .MuiOutlinedInput-root': {
-                  borderRadius: 2,
-                  '&:hover fieldset': {
-                    borderColor: '#2563eb',
-                  },
-                  '&.Mui-focused fieldset': {
-                    borderColor: '#2563eb',
-                  }
-                }
-              }}
-              displayEmpty
-              renderValue={(selected) => {
-                if (!selected || selected === '') {
-                  return <em>🌐 Semua Kecamatan</em>;
-                }
-                return selected;
-              }}
-            >
-              <MenuItem value="">
-                <em>🌐 Semua Kecamatan</em>
-              </MenuItem>
-              {kecamatanList.map((kec) => (
-                <MenuItem key={kec} value={kec}>{kec}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Box>
-
-        {/* Desa Filter */}
-        <Box>
-          <Typography variant="subtitle2" sx={{ 
-            fontWeight: 600, 
-            mb: 1.5, 
-            color: '#374151',
-            fontSize: '0.875rem'
-          }}>
-            🏘️ Filter Desa/Kelurahan
-          </Typography>
-          <FormControl fullWidth>
-            <Select
-              value={filters.desa}
-              onChange={(e) => onChange('desa', e.target.value)}
-              size="small"
-              sx={{
-                bgcolor: 'background.paper',
-                '& .MuiOutlinedInput-root': {
-                  borderRadius: 2,
-                  '&:hover fieldset': {
-                    borderColor: '#2563eb',
-                  },
-                  '&.Mui-focused fieldset': {
-                    borderColor: '#2563eb',
-                  }
-                }
-              }}
-              displayEmpty
-              renderValue={(selected) => {
-                if (!selected || selected === '') {
-                  return <em>🏠 Semua Desa/Kelurahan</em>;
-                }
-                return selected;
-              }}
-            >
-              <MenuItem value="">
-                <em>🏠 Semua Desa/Kelurahan</em>
-              </MenuItem>
-              {desaList.map((d) => (
-                <MenuItem key={d} value={d}>{d}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Box>
-          </>
-        )}
-
-        {/* Reset Button - Always visible and returns to Mode Analisis */}
-        <Box sx={{ pt: 2, borderTop: '1px solid #e5e7eb' }}>
+}) {
+  const sidebarContent = (
+    <Stack spacing={2.5} sx={{ p: 2.5 }}>
+      {/* View Mode Switcher */}
+      <Box>
+        <Typography variant="caption" sx={{ fontWeight: 700, color: BRAND_TOKENS.textSecondary, letterSpacing: '0.04em', display: 'block', mb: 1 }}>
+          MODE TAMPILAN
+        </Typography>
+        <Stack direction="row" spacing={1}>
           <Button
-            onClick={() => {
-              // Reset filters and switch back to analisis mode
-              if (viewMode === 'peta' && onViewModeChange) {
-                onViewModeChange('analisis');
-              }
-              onReset();
-            }}
-            variant="outlined"
-            size="medium"
             fullWidth
-            startIcon={<span>🔄</span>}
+            size="small"
+            variant={viewMode === VIEW_MODES.ANALISIS ? 'contained' : 'outlined'}
+            startIcon={<InsightsRounded fontSize="small" />}
+            onClick={() => onViewModeChange?.(VIEW_MODES.ANALISIS)}
             sx={{
-              borderRadius: 2,
-              borderColor: '#d1d5db',
-              color: '#6b7280',
-              '&:hover': {
-                borderColor: '#2563eb',
-                bgcolor: '#f3f4f6',
-                color: '#2563eb',
-              }
+              py: 1,
+              ...(viewMode !== VIEW_MODES.ANALISIS && {
+                borderColor: BRAND_TOKENS.border,
+                color: BRAND_TOKENS.textSecondary,
+                bgcolor: BRAND_TOKENS.surface
+              })
             }}
           >
-            Reset Semua Filter
+            Analisis
           </Button>
-        </Box>
-      </Stack>
-    </Box>
+          <Button
+            fullWidth
+            size="small"
+            variant={viewMode === VIEW_MODES.PETA ? 'contained' : 'outlined'}
+            color="secondary"
+            startIcon={<MapRounded fontSize="small" />}
+            onClick={() => onViewModeChange?.(VIEW_MODES.PETA)}
+            sx={{
+              py: 1,
+              ...(viewMode !== VIEW_MODES.PETA && {
+                borderColor: BRAND_TOKENS.border,
+                color: BRAND_TOKENS.textSecondary,
+                bgcolor: BRAND_TOKENS.surface
+              })
+            }}
+          >
+            Peta
+          </Button>
+        </Stack>
+      </Box>
+
+      {viewMode === VIEW_MODES.ANALISIS && (
+        <>
+          <Divider />
+
+          {/* Category */}
+          <Box>
+            <Typography component="label" htmlFor="filter-category" variant="caption" sx={{ fontWeight: 700, color: BRAND_TOKENS.textPrimary, display: 'block', mb: 0.75 }}>
+              Kategori Utama
+            </Typography>
+            <FormControl fullWidth size="small">
+              <Select
+                id="filter-category"
+                value={filters.category}
+                onChange={(e) => onChange('category', e.target.value)}
+              >
+                {categories.map((cat) => (
+                  <MenuItem key={cat} value={cat}>
+                    {cat}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Box>
+
+          {/* Indicator */}
+          <Box>
+            <Typography component="label" htmlFor="filter-indicator" variant="caption" sx={{ fontWeight: 700, color: BRAND_TOKENS.textPrimary, display: 'block', mb: 0.75 }}>
+              Indikator Spesifik
+            </Typography>
+            <FormControl fullWidth size="small">
+              <Select
+                id="filter-indicator"
+                value={filters.indicator}
+                onChange={(e) => onChange('indicator', e.target.value)}
+              >
+                <MenuItem value={INDICATOR_ALL}>
+                  <em>Semua Indikator ({indicatorOptions.length})</em>
+                </MenuItem>
+                {indicatorOptions.map((ind) => (
+                  <MenuItem key={ind.key} value={ind.key}>
+                    {ind.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Box>
+
+          {/* Kecamatan */}
+          <Box>
+            <Typography component="label" htmlFor="filter-kecamatan" variant="caption" sx={{ fontWeight: 700, color: BRAND_TOKENS.textPrimary, display: 'block', mb: 0.75 }}>
+              Kecamatan
+            </Typography>
+            <FormControl fullWidth size="small">
+              <Select
+                id="filter-kecamatan"
+                value={filters.kecamatan}
+                onChange={(e) => onChange('kecamatan', e.target.value)}
+                displayEmpty
+                renderValue={(selected) => (selected ? selected : <Box component="span" sx={{ color: 'text.secondary' }}>Semua Kecamatan</Box>)}
+              >
+                <MenuItem value="">
+                  <em>Semua Kecamatan</em>
+                </MenuItem>
+                {kecamatanList.map((kec) => (
+                  <MenuItem key={kec} value={kec}>
+                    {kec}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Box>
+
+          {/* Desa */}
+          <Box>
+            <Typography component="label" htmlFor="filter-desa" variant="caption" sx={{ fontWeight: 700, color: BRAND_TOKENS.textPrimary, display: 'block', mb: 0.75 }}>
+              Desa / Kelurahan
+            </Typography>
+            <FormControl fullWidth size="small">
+              <Select
+                id="filter-desa"
+                value={filters.desa}
+                onChange={(e) => onChange('desa', e.target.value)}
+                displayEmpty
+                renderValue={(selected) => (selected ? selected : <Box component="span" sx={{ color: 'text.secondary' }}>Semua Desa/Kelurahan</Box>)}
+              >
+                <MenuItem value="">
+                  <em>Semua Desa/Kelurahan</em>
+                </MenuItem>
+                {desaList.map((desa) => (
+                  <MenuItem key={desa} value={desa}>
+                    {desa}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Box>
+        </>
+      )}
+
+      <Divider />
+
+      <Button
+        fullWidth
+        variant="outlined"
+        size="small"
+        startIcon={<RestartAltRounded />}
+        onClick={() => {
+          if (viewMode === VIEW_MODES.PETA) {
+            onViewModeChange?.(VIEW_MODES.ANALISIS);
+          }
+          onReset?.();
+          if (mobile) onClose?.();
+        }}
+        sx={{
+          borderColor: BRAND_TOKENS.border,
+          color: BRAND_TOKENS.textSecondary,
+          bgcolor: BRAND_TOKENS.surface
+        }}
+      >
+        Reset Semua Filter
+      </Button>
+    </Stack>
   );
 
   if (mobile) {
     return (
-      <Drawer 
-        anchor="bottom" 
-        open={open} 
-        onClose={onClose} 
+      <Drawer
+        anchor="bottom"
+        open={open}
+        onClose={onClose}
         ModalProps={{ keepMounted: true }}
-        sx={{
-          '& .MuiDrawer-paper': {
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
-            height: '75vh',
-            bgcolor: '#f8fafc',
-            borderTop: '1px solid #e5e7eb'
+        PaperProps={{
+          sx: {
+            borderTopLeftRadius: 20,
+            borderTopRightRadius: 20,
+            maxHeight: '82dvh',
+            bgcolor: BRAND_TOKENS.canvas
           }
         }}
       >
-        <Box sx={{ 
-          width: '100%', 
-          height: '100%',
-          p: 3,
-          pb: 6 // Extra padding for mobile gestures
-        }}>
-          {/* Mobile Header */}
-          <Box sx={{ 
-            display: 'flex', 
-            alignItems: 'center', 
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
             justifyContent: 'space-between',
-            mb: 3,
-            pb: 2,
-            borderBottom: '1px solid #e5e7eb'
-          }}>
-            <Typography variant="h6" sx={{ 
-              fontWeight: 700, 
-              color: '#1f2937',
-              fontSize: '1.1rem'
-            }}>
-              🎯 Filter & Analisis
+            px: 2.5,
+            py: 2,
+            borderBottom: `1px solid ${BRAND_TOKENS.border}`,
+            bgcolor: BRAND_TOKENS.surface
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <TuneRounded sx={{ color: BRAND_TOKENS.primary, fontSize: 20 }} />
+            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+              Filter & Mode Analisis
             </Typography>
-            <Button 
-              onClick={onClose}
-              size="small"
-              sx={{ 
-                minWidth: 'auto',
-                bgcolor: '#e5e7eb',
-                color: '#6b7280',
-                '&:hover': { bgcolor: '#d1d5db' }
-              }}
-            >
-              ✕
-            </Button>
           </Box>
-          
-          {/* Mobile Content */}
-          <Box sx={{ overflow: 'auto', height: 'calc(100% - 80px)' }}>
-            {content.props.children}
-          </Box>
+          <IconButton size="small" aria-label="Tutup panel filter" onClick={onClose}>
+            <CloseRounded />
+          </IconButton>
+        </Box>
+        <Box sx={{ overflowY: 'auto' }} className="custom-scroll">
+          {sidebarContent}
         </Box>
       </Drawer>
     );
@@ -364,32 +253,43 @@ const FilterSidebar = ({
 
   return (
     <Box
+      component="aside"
+      aria-label="Panel filter analisis"
       sx={{
-        width: drawerWidth,
+        width: SIDEBAR_WIDTH,
         flexShrink: 0,
-        borderRight: '1px solid #e5e7eb',
-        bgcolor: '#f8fafc',
-        display: { xs: 'none', md: 'block' },
-        height: '100vh',
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        zIndex: 1100,
-        overflow: 'auto'
+        display: { xs: 'none', md: 'block' }
       }}
     >
-      <Toolbar sx={{ bgcolor: '#f8fafc', borderBottom: '1px solid #e5e7eb' }}>
-        <Typography variant="h6" sx={{ 
-          fontWeight: 700, 
-          color: '#1f2937',
-          fontSize: '1.1rem'
-        }}>
-          🎯 Filter & Analisis
-        </Typography>
-      </Toolbar>
-      {content}
+      <Box
+        sx={{
+          position: 'sticky',
+          top: 84,
+          borderRadius: 3,
+          border: `1px solid ${BRAND_TOKENS.border}`,
+          bgcolor: BRAND_TOKENS.surface,
+          boxShadow: '0 2px 10px rgba(15, 76, 129, 0.05)',
+          overflow: 'hidden'
+        }}
+      >
+        <Box
+          sx={{
+            px: 2.5,
+            py: 1.75,
+            borderBottom: `1px solid ${BRAND_TOKENS.border}`,
+            bgcolor: BRAND_TOKENS.canvas,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1
+          }}
+        >
+          <TuneRounded sx={{ color: BRAND_TOKENS.primary, fontSize: 20 }} />
+          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+            Filter & Mode Tampilan
+          </Typography>
+        </Box>
+        {sidebarContent}
+      </Box>
     </Box>
   );
-};
-
-export default FilterSidebar;
+}

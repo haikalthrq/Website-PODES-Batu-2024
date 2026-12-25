@@ -1,713 +1,472 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from 'react';
 import {
   Box,
   Container,
   Typography,
-  Grid,
-  Card,
-  CardContent,
-  Fade,
-  useTheme,
-  useMediaQuery,
-  IconButton,
-  Chip,
-  Stack,
   Button,
   Alert,
-  Drawer,
-  Paper
+  Stack,
+  Chip,
+  Paper,
+  Skeleton,
+  useTheme,
+  useMediaQuery
 } from '@mui/material';
 import {
-  FilterList,
-  Refresh,
-  Analytics,
-  Assessment,
-  Close,
-  ExpandMore,
-  TrendingUp
+  FilterListRounded,
+  RefreshRounded,
+  AssessmentRounded,
+  CloseRounded
 } from '@mui/icons-material';
-
-// Import components
-import AppHeader from '../components/AppHeader';
 import FilterSidebar from '../components/FilterSidebar';
 import KPICards from '../components/KPICards';
-import IndicatorsSummary from '../analysis/IndicatorsSummary';
-import { SummaryAccordionSection } from '../analysis/sections';
+import { Accordion, AccordionItem } from '../components/accordion';
+import UnifiedIndicatorView from '../components/charts/UnifiedIndicatorView';
 import ComparisonView from '../components/ComparisonView';
 import FullDataTable from '../components/table/FullDataTable';
-import UniversalIndicatorPanel from '../analysis/universal/UniversalIndicatorPanel';
-import { formatAnalysisTitle } from '../analysis/universal/titleUtils';
 import { DashboardSkeleton } from '../components/LoadingSkeletons';
-import { getCategoryConfig } from '../config/categories.config';
-import { getIndicatorsForCategory } from '../config/selectors';
+import CategoryIcon from '../components/CategoryIcon';
 import { podesService } from '../services/api';
-import GeospatialMap from '../components/GeospatialMap';
+import {
+  FIELDS,
+  REGION,
+  findIndicator,
+  getCategoryByKey,
+  getCategoryKeys,
+  getIndicatorsForCategory
+} from '../config/catalog';
+import { INDICATOR_ALL, PAGES, VIEW_MODES } from '../constants';
+import { BRAND_TOKENS } from '../theme/theme';
+import {
+  computeQualitativeStats,
+  computeQuantitativeStats,
+  formatNumberID,
+  formatPercentID
+} from '../utils/indicatorAnalytics';
 
-const AnalysisPage = ({ setCurrentPage }) => {
+const GeospatialMap = lazy(() => import('../components/GeospatialMap'));
+
+function getIndicatorPreviewMetric(indicator, rows) {
+  if (!rows.length) return null;
+  if (indicator.type === 'quantitative') {
+    const s = computeQuantitativeStats(rows, indicator);
+    return `Total ${formatNumberID(s.total)} ${indicator.unit || ''}`.trim();
+  }
+  const s = computeQualitativeStats(rows, indicator);
+  return `${s.dominantLabel} (${formatPercentID(s.percentDominant, 0)})`;
+}
+
+export default function AnalysisPage({
+  initialMode = VIEW_MODES.ANALISIS,
+  initialFilters,
+  onNavigate
+}) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-  
-  // State management
-  const [data, setData] = useState([]);
+
+  const categoryKeys = useMemo(() => getCategoryKeys(), []);
+  const defaultCategory = categoryKeys[0];
+
+  const [villages, setVillages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [metadata, setMetadata] = useState(null);
-  
-  // Initialize viewMode from sessionStorage or URL parameter
-  const [viewMode, setViewMode] = useState(() => {
-    // First check sessionStorage (set from landing page "Peta Geospasial" button)
-    const savedViewMode = sessionStorage.getItem('viewMode');
-    if (savedViewMode === 'peta') {
-      sessionStorage.removeItem('viewMode'); // Clear after reading
-      return 'peta';
-    }
-    
-    // Clear any stale sessionStorage
-    sessionStorage.removeItem('viewMode');
-    
-    // Then check URL parameter
-    const params = new URLSearchParams(window.location.search);
-    const urlViewMode = params.get('viewMode');
-    
-    if (urlViewMode === 'peta') {
-      // Clear the URL parameter after reading to prevent it from persisting
-      params.delete('viewMode');
-      const newUrl = `${window.location.pathname}${params.toString() ? '?' + params.toString() : ''}`;
-      window.history.replaceState({}, '', newUrl);
-      return 'peta';
-    }
-    
-    // Clean up any stale viewMode parameter in URL
-    if (urlViewMode) {
-      params.delete('viewMode');
-      const newUrl = `${window.location.pathname}${params.toString() ? '?' + params.toString() : ''}`;
-      window.history.replaceState({}, '', newUrl);
-    }
-    
-    // Default to 'analisis' mode
-    return 'analisis';
-  });
-  
-  // Constants for indicator selection
-  const INDICATOR_ALL = 'Semua';
-  
-  // Helper function to convert old indicator format to new format
-  const convertIndicatorFormat = (indicator, category) => {
-    if (!indicator || indicator === INDICATOR_ALL) return indicator;
-    
-    // Mapping from old dataKey format to new indicator key format
-    const conversionMap = {
-      'jumlah_tk': 'tk',
-      'jumlah_sd': 'sd', 
-      'jumlah_smp': 'smp',
-      'jumlah_sma': 'sma',
-      'jumlah_puskesmas': 'puskesmas',
-      'jumlah_rs': 'rs'
-    };
-    
-    return conversionMap[indicator] || indicator;
-  };
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
-  // Filter state - Default indicator to "Semua" as per requirement
-  const [filters, setFilters] = useState(() => {
-    // Check for URL parameters on initial load
-    const params = new URLSearchParams(window.location.search);
-    const urlIndicator = params.get('indicator');
-    const urlCategory = params.get('category') || 'Pendidikan';
-    
-    // Convert old format indicator to new format if needed
-    const convertedIndicator = urlIndicator ? convertIndicatorFormat(urlIndicator, urlCategory) : INDICATOR_ALL;
-    
-    const initialFilters = {
-      category: urlCategory,
-      indicator: convertedIndicator, // Use converted format
-      kecamatan: '',
-      desa: ''
-    };
-    
-    // Debug logging for initial state
-    console.log('[AnalysisPage] Initial filters:', initialFilters);
-    console.log('[AnalysisPage] INDICATOR_ALL constant:', INDICATOR_ALL);
-    
-    return initialFilters;
-  });
+  const [viewMode, setViewMode] = useState(initialMode);
+  const [filters, setFilters] = useState(() => ({
+    category: initialFilters?.category || defaultCategory,
+    indicator: initialFilters?.indicator || INDICATOR_ALL,
+    kecamatan: initialFilters?.kecamatan || '',
+    desa: initialFilters?.desa || ''
+  }));
 
-  // Category indicators mapping using centralized selector
-  const categoryIndicators = useMemo(() => {
-    // Use centralized selector to get indicators for each category
-    const categories = ['Pendidikan', 'Kesehatan', 'Infrastruktur & Konektivitas', 'Lingkungan & Kebencanaan'];
-    const mapping = {};
-    
-    categories.forEach(category => {
-      const indicators = getIndicatorsForCategory(category);
-      mapping[category] = Object.keys(indicators);
-    });
-    
-    return mapping;
-  }, [metadata]);
-
-
-
-  // Fetch data on component mount
+  // Sync if parent route changes (e.g. header nav tab click or browser back/forward)
   useEffect(() => {
-    fetchData();
-  }, []);
+    setViewMode(initialMode);
+  }, [initialMode]);
 
-  // Ensure indicator is set to "Semua" if somehow empty
   useEffect(() => {
-    if (!filters.indicator || filters.indicator === '') {
-      console.log('[AnalysisPage] Setting default indicator to:', INDICATOR_ALL);
-      setFilters(prev => ({ ...prev, indicator: INDICATOR_ALL }));
-    }
-  }, [filters.indicator, INDICATOR_ALL]);
+    if (!initialFilters) return;
+    setFilters((prev) => ({
+      category: initialFilters.category || prev.category || defaultCategory,
+      indicator: initialFilters.indicator || INDICATOR_ALL,
+      kecamatan: initialFilters.kecamatan ?? '',
+      desa: initialFilters.desa ?? ''
+    }));
+  }, [initialFilters, defaultCategory]);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async (force = false) => {
     try {
       setLoading(true);
       setError('');
-      
-      // Fetch both data and metadata
-      const [allVillages, meta] = await Promise.all([
-        podesService.getAllVillages(),
-        podesService.getMetadata().catch(() => null)
-      ]);
-      
-      // Debug logging removed to prevent performance issues
-      
-      setData(Array.isArray(allVillages) ? allVillages : []);
-      setMetadata(meta);
-    } catch (err) {
-      setError('Gagal memuat data. Pastikan server backend berjalan di port 5001.');
-      console.error('AnalysisPage error:', err);
+      const rows = await podesService.getAllVillages({}, { force });
+      setVillages(Array.isArray(rows) ? rows : []);
+    } catch {
+      setError('Gagal memuat data PODES dari server API. Pastikan server aktif lalu klik Muat Ulang.');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const handleFiltersChange = (key, value) => {
-    setFilters(prev => {
-      const next = { ...prev, [key]: value };
-      if (key === 'category') {
-        // Reset to "Semua" when category changes as per requirement
-        next.indicator = INDICATOR_ALL;
-      }
-      if (key === 'kecamatan') {
-        next.desa = '';
-      }
-      return next;
-    });
-    
-    // Update URL parameters to persist state
-    if (key === 'indicator') {
-      const url = new URL(window.location);
-      if (value === INDICATOR_ALL) {
-        url.searchParams.delete('indicator'); // Remove param for default value
-      } else {
-        url.searchParams.set('indicator', value);
-      }
-      window.history.replaceState({}, '', url);
-    }
-  };
+  useEffect(() => {
+    fetchData(false);
+  }, [fetchData]);
 
-  const getDynamicTitle = () => {
-    if (filters.indicator && filters.indicator !== INDICATOR_ALL && filters.category) {
-      // Only show specific indicator name if it's not "Semua"
-      return formatAnalysisTitle(filters.indicator, filters.category);
-    } else if (filters.category) {
-      // For "Semua" indicator or no specific indicator, show category only
-      return formatAnalysisTitle('', filters.category);
-    }
-    return "Dashboard PODES 2024";
-  };
+  // Dynamic kecamatan & desa lists from actual dataset
+  const kecamatanList = useMemo(
+    () =>
+      [...new Set(villages.map((row) => row[FIELDS.district]).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'id')
+      ),
+    [villages]
+  );
 
-  const getActiveFiltersCount = () => {
-    return Object.values(filters).filter(value => value && value !== '').length;
-  };
-
-  const categories = useMemo(() => Object.keys(categoryIndicators), [categoryIndicators]);
-  
-  const kecamatanList = useMemo(() => {
-    return [...new Set(data.map(d => d.nama_kecamatan).filter(Boolean))];
-  }, [data]);
-  
   const desaList = useMemo(() => {
-    return filters.kecamatan
-      ? data.filter(d => d.nama_kecamatan === filters.kecamatan).map(d => d.nama_desa).filter(Boolean)  
-      : [...new Set(data.map(d => d.nama_desa).filter(Boolean))];
-  }, [data, filters.kecamatan]);
+    const subset = filters.kecamatan
+      ? villages.filter((row) => row[FIELDS.district] === filters.kecamatan)
+      : villages;
+    return [...new Set(subset.map((row) => row[FIELDS.village]).filter(Boolean))].sort((a, b) =>
+      a.localeCompare(b, 'id')
+    );
+  }, [villages, filters.kecamatan]);
 
-
-
-  // Filter data based on current filters
+  // Apply geographic filters uniformly across ALL visualizations (fixes old metadata.villages bug!)
   const filteredData = useMemo(() => {
-    const filtered = data.filter(row => {
-      if (filters.kecamatan && filters.kecamatan !== 'Semua Kecamatan' && row.nama_kecamatan !== filters.kecamatan) return false;
-      if (filters.desa && filters.desa !== 'Semua Desa/Kelurahan' && row.nama_desa !== filters.desa) return false;
+    return villages.filter((row) => {
+      if (filters.kecamatan && row[FIELDS.district] !== filters.kecamatan) return false;
+      if (filters.desa && row[FIELDS.village] !== filters.desa) return false;
       return true;
     });
-    
-    // Debug logging controlled by URL parameter
-    const debugEnabled = new URLSearchParams(window.location.search).has('debugTable');
-    if (debugEnabled && filtered.length > 0 && !window.debugLogged) {
-      console.log(`[AnalysisPage] Filtered data for ${filters.category}:`, filtered.length, 'villages');
-      console.log(`[AnalysisPage] Sample data:`, filtered[0]);
-      window.debugLogged = true;
-    }
-    
-    return filtered;
-  }, [data, filters.kecamatan, filters.desa, filters.category]);
+  }, [villages, filters.kecamatan, filters.desa]);
 
-  // Analysis data for KPICards and other components
-  const selectedIndicatorKey = filters.indicator && filters.indicator !== 'Semua' ? filters.indicator : null;
-  
-  const analysisData = useMemo(() => {
-    if (filters.indicator === 'Semua') {
-      let indicators = {};
-      try {
-        indicators = getIndicatorsForCategory(filters.category) || {};
-      } catch (e) {
-        console.error("getIndicatorsForCategory failed in analysisData", e);
-        indicators = {};
-      }
-      const indicatorKeys = Object.keys(indicators);
-      const totalKecamatan = [...new Set(filteredData.map(d => d.nama_kecamatan))].length;
-      
-      return {
-        type: 'summary',
-        kpis: {
-          total_villages: filteredData.length,
-          total_kecamatan: totalKecamatan,
-          category: filters.category,
-          indicators_count: indicatorKeys.length
-        },
-        indicatorKeys: indicatorKeys,
-        indicators: indicators
-      };
-    }
+  const activeCategoryObj = useMemo(
+    () => getCategoryByKey(filters.category) || getCategoryByKey(defaultCategory),
+    [filters.category, defaultCategory]
+  );
 
-    if (!selectedIndicatorKey) return null;
-    const values = filteredData.map(r => r[selectedIndicatorKey]).filter(v => v !== undefined && v !== null);
-    const numericValues = values.map(v => (typeof v === 'number' ? v : parseFloat(String(v).replace(/,/g, '.')))).filter(v => !Number.isNaN(v));
-    const isNumeric = numericValues.length === values.length && values.length > 0;
+  const indicatorOptions = useMemo(
+    () => getIndicatorsForCategory(activeCategoryObj?.key, { scope: 'analysis' }),
+    [activeCategoryObj]
+  );
 
-    if (isNumeric) {
-      const sum = numericValues.reduce((a,b) => a + b, 0);
-      const rankingData = filteredData.map(r => ({
-        nama_kecamatan: r.nama_kecamatan,
-        nama_desa: r.nama_desa,
-        value: typeof r[selectedIndicatorKey] === 'number' ? r[selectedIndicatorKey] : parseFloat(String(r[selectedIndicatorKey]).replace(/,/g,'.'))
-      })).filter(d => !Number.isNaN(d.value)).sort((a,b) => b.value - a.value);
-      return {
-        type: 'quantitative',
-        kpis: { total: sum, max: Math.max(...numericValues), min: Math.min(...numericValues) },
-        rankingData
-      };
-    }
+  const selectedIndicatorObj = useMemo(() => {
+    if (filters.indicator === INDICATOR_ALL) return null;
+    return findIndicator(filters.indicator, activeCategoryObj?.key);
+  }, [filters.indicator, activeCategoryObj]);
 
-    const counts = values.reduce((acc, v) => { acc[v] = (acc[v] || 0) + 1; return acc; }, {});
-    const distributionData = Object.entries(counts).map(([name, count]) => ({ name, value: count }));
-    const most = distributionData.sort((a,b) => b.value - a.value)[0] || { name: '-', value: 0 };
-    return {
-      type: 'qualitative',
-      kpis: { most: most.name, mostCount: most.value },
-      distributionData
+  const handleViewModeChange = useCallback(
+    (nextMode) => {
+      setViewMode(nextMode);
+      onNavigate?.({ page: PAGES.ANALYSIS, mode: nextMode, ...filters });
+    },
+    [onNavigate, filters]
+  );
+
+  const handleFilterChange = useCallback(
+    (key, value) => {
+      const next = { ...filters, [key]: value };
+      if (key === 'category') next.indicator = INDICATOR_ALL;
+      if (key === 'kecamatan') next.desa = '';
+      setFilters(next);
+      onNavigate?.({ page: PAGES.ANALYSIS, mode: viewMode, ...next });
+    },
+    [filters, onNavigate, viewMode]
+  );
+
+  const handleResetFilters = useCallback(() => {
+    const resetState = {
+      category: defaultCategory,
+      indicator: INDICATOR_ALL,
+      kecamatan: '',
+      desa: ''
     };
-  }, [filteredData, selectedIndicatorKey, filters.indicator, filters.category, categoryIndicators]);
+    setFilters(resetState);
+    onNavigate?.({ page: PAGES.ANALYSIS, mode: VIEW_MODES.ANALISIS, ...resetState });
+  }, [defaultCategory, onNavigate]);
 
+  // Summary KPIs for header strip
+  const kpiSummary = useMemo(() => {
+    const districtsCount = new Set(filteredData.map((r) => r[FIELDS.district])).size;
+    return {
+      totalVillages: filteredData.length,
+      totalDistricts: districtsCount,
+      categoryShortLabel: activeCategoryObj?.shortLabel || '-',
+      categoryKey: activeCategoryObj?.key || '-',
+      indicatorsCount: indicatorOptions.length,
+      scopeLabel: filters.desa
+        ? `Desa ${filters.desa}`
+        : filters.kecamatan
+          ? `Kec. ${filters.kecamatan}`
+          : `Seluruh ${REGION.name}`,
+      indicatorModeLabel: selectedIndicatorObj
+        ? `Fokus: ${selectedIndicatorObj.label}`
+        : 'Semua indikator kategori'
+    };
+  }, [filteredData, activeCategoryObj, indicatorOptions, filters, selectedIndicatorObj]);
 
+  const activeChips = useMemo(() => {
+    const chips = [];
+    if (filters.indicator !== INDICATOR_ALL && selectedIndicatorObj) {
+      chips.push({
+        key: 'indicator',
+        label: `Indikator: ${selectedIndicatorObj.label}`,
+        onDelete: () => handleFilterChange('indicator', INDICATOR_ALL)
+      });
+    }
+    if (filters.kecamatan) {
+      chips.push({
+        key: 'kecamatan',
+        label: `Kecamatan: ${filters.kecamatan}`,
+        onDelete: () => handleFilterChange('kecamatan', '')
+      });
+    }
+    if (filters.desa) {
+      chips.push({
+        key: 'desa',
+        label: `Desa: ${filters.desa}`,
+        onDelete: () => handleFilterChange('desa', '')
+      });
+    }
+    return chips;
+  }, [filters, selectedIndicatorObj, handleFilterChange]);
 
-  if (error) {
-    return (
-      <Box sx={{ minHeight: '100vh', bgcolor: '#fafafa', p: 3 }}>
-        <Container maxWidth="lg">
-          <Alert 
-            severity="error" 
-            action={
-              <IconButton color="inherit" size="small" onClick={fetchData}>
-                <Refresh />
-              </IconButton>
-            }
-          >
-            {error}
-          </Alert>
-        </Container>
-      </Box>
-    );
-  }
+  const dynamicTitle = useMemo(() => {
+    if (viewMode === VIEW_MODES.PETA) {
+      return `Peta Geospasial ${REGION.name}`;
+    }
+    if (selectedIndicatorObj) {
+      return `${selectedIndicatorObj.label} — ${activeCategoryObj?.shortLabel}`;
+    }
+    return `Analisis ${activeCategoryObj?.key || ''}`;
+  }, [viewMode, selectedIndicatorObj, activeCategoryObj]);
 
   return (
-    <Box sx={{ minHeight: '100vh' }}>
-      {/* Reusable Navigation Header - Matches Landing Page Styling */}
-      <AppHeader 
-        ctaLabel="Home"
-        onCtaClick={() => setCurrentPage && setCurrentPage('dashboard')}
-      />
-      
-      <Box sx={{ 
-        minHeight: 'calc(100vh - 80px)', // Account for header height
-        bgcolor: '#fafafa',
-        display: 'flex'
-      }}>
-        {/* Permanent Sidebar - Desktop */}
-      {!isMobile && (
-        <Box sx={{
-          width: 300,
-          bgcolor: 'background.paper',
-          borderRight: '1px solid #e5e7eb',
-          position: 'fixed',
-          height: '100vh',
-          zIndex: 1000,
-          overflowY: 'auto'
-        }}>
-          <Box sx={{ p: 3, borderBottom: '1px solid #e5e7eb' }}>
-            <Typography variant="h6" sx={{ fontWeight: 600, color: '#2563eb' }}>
-              🎛️ Panel Kontrol
-            </Typography>
-            {getActiveFiltersCount() > 0 && (
-              <Chip 
-                size="small" 
-                label={`${getActiveFiltersCount()} filter aktif`}
-                color="primary"
-                variant="outlined"
-                sx={{ mt: 1 }}
-              />
-            )}
-          </Box>
-          <FilterSidebar
-            open={true}
-            onClose={() => {}}
-            mobile={false}
-            filters={filters}
-            onChange={handleFiltersChange}
-            onReset={() => setFilters({
-              category: 'Pendidikan',
-              indicator: INDICATOR_ALL,
-              kecamatan: '',
-              desa: ''
-            })}
-            categories={categories}
-            getIndicatorsForCategory={getIndicatorsForCategory}
-            kecamatanList={kecamatanList.sort()}
-            desaList={desaList}
-            viewMode={viewMode}
-            onViewModeChange={setViewMode}
-          />
-        </Box>
-      )}
+    <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 }, maxWidth: '1360px !important' }}>
+      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 3 }}>
+        {/* Left Filter Rail (Desktop) */}
+        <FilterSidebar
+          open={false}
+          mobile={false}
+          filters={filters}
+          onChange={handleFilterChange}
+          onReset={handleResetFilters}
+          categories={categoryKeys}
+          indicatorOptions={indicatorOptions}
+          kecamatanList={kecamatanList}
+          desaList={desaList}
+          viewMode={viewMode}
+          onViewModeChange={handleViewModeChange}
+        />
 
-      {/* Mobile Filter Drawer */}
-      {isMobile && (
-        <Drawer
-          anchor="bottom"
-          open={sidebarOpen}
-          onClose={() => setSidebarOpen(false)}
-          sx={{
-            '& .MuiDrawer-paper': {
-              width: '100%',
-              height: '75vh',
-              bgcolor: '#fafafa',
-              border: 'none',
-              boxShadow: '0 -4px 16px rgba(0, 0, 0, 0.1)',
-              borderRadius: '24px 24px 0 0'
-            }
-          }}
-        >
-          <Box sx={{ p: 3, borderBottom: '1px solid #e5e7eb' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, color: '#2563eb' }}>
-                🎛️ Panel Kontrol
-              </Typography>
-              <IconButton 
-                onClick={() => setSidebarOpen(false)}
-                size="small"
-              >
-                <Close />
-              </IconButton>
-            </Box>
-            {getActiveFiltersCount() > 0 && (
-              <Chip 
-                size="small" 
-                label={`${getActiveFiltersCount()} filter aktif`}
-                color="primary"
-                variant="outlined"
-                sx={{ mt: 1 }}
-              />
-            )}
-          </Box>
-          <FilterSidebar
-            open={sidebarOpen}
-            onClose={() => setSidebarOpen(false)}
-            mobile={true}
-            filters={filters}
-            onChange={handleFiltersChange}
-            onReset={() => setFilters({
-              category: 'Pendidikan',
-              indicator: 'jumlah_tk',
-              kecamatan: '',
-              desa: ''
-            })}
-            categories={categories}
-            getIndicatorsForCategory={getIndicatorsForCategory}
-            kecamatanList={kecamatanList.sort()}
-            desaList={desaList}
-            viewMode={viewMode}
-            onViewModeChange={setViewMode}
-          />
-        </Drawer>
-      )}
+        {/* Mobile Bottom Filter Drawer */}
+        <FilterSidebar
+          open={mobileFilterOpen}
+          onClose={() => setMobileFilterOpen(false)}
+          mobile
+          filters={filters}
+          onChange={handleFilterChange}
+          onReset={handleResetFilters}
+          categories={categoryKeys}
+          indicatorOptions={indicatorOptions}
+          kecamatanList={kecamatanList}
+          desaList={desaList}
+          viewMode={viewMode}
+          onViewModeChange={handleViewModeChange}
+        />
 
-      {/* Main Content Area */}
-      <Box sx={{ 
-        flexGrow: 1,
-        ml: isMobile ? 0 : '300px', // Offset for permanent sidebar on desktop
-        minHeight: '100vh'
-      }}>
-        {/* Header */}
-        <Box sx={{ 
-          position: 'sticky',
-          top: 0,
-          zIndex: 999,
-          bgcolor: 'rgba(255, 255, 255, 0.95)',
-          backdropFilter: 'blur(10px)',
-          borderBottom: '1px solid #e5e7eb'
-        }}>
-          <Container maxWidth="xl" sx={{ py: 2 }}>
-            <Box sx={{ 
-              display: 'flex', 
-              alignItems: 'center', 
+        {/* Main Workspace */}
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          {/* Page Top Bar */}
+          <Paper
+            sx={{
+              p: { xs: 2, sm: 2.5 },
+              mb: 3,
+              display: 'flex',
+              flexDirection: { xs: 'column', sm: 'row' },
+              alignItems: { xs: 'flex-start', sm: 'center' },
               justifyContent: 'space-between',
               gap: 2
-            }}>
-              {/* Mobile Filter Button */}
-              {isMobile && (
-                <Button
-                  variant="contained"
-                  startIcon={<FilterList />}
-                  onClick={() => setSidebarOpen(true)}
-                  sx={{
-                    bgcolor: '#2563eb',
-                    color: 'white',
-                    fontWeight: 600,
-                    px: 2,
-                    py: 1,
-                    borderRadius: 2,
-                    textTransform: 'none',
-                    boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
-                    '&:hover': { 
-                      bgcolor: '#1d4ed8',
-                      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
-                    }
-                  }}
-                >
-                  Filter
-                </Button>
-              )}
-
-              {/* Title Section */}
-              <Box sx={{ 
-                flex: 1, 
-                textAlign: isMobile ? 'center' : 'left',
-                ml: isMobile ? 0 : 2
-              }}>
-                <Typography 
-                  variant={isMobile ? "h6" : "h5"}
-                  sx={{ 
-                    fontWeight: 700,
-                    color: '#111827',
-                    mb: 0.5
-                  }}
-                >
-                  {getDynamicTitle()}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Kota Batu • 24 Desa/Kelurahan
-                </Typography>
-              </Box>
-
-              {/* Refresh Button */}
-              <IconButton 
-                onClick={fetchData}
-                disabled={loading}
-                sx={{ 
-                  bgcolor: 'background.paper',
-                  border: '1px solid #e5e7eb',
-                  '&:hover': { bgcolor: '#f9fafb' }
+            }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.75, minWidth: 0 }}>
+              <Box
+                sx={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 2.5,
+                  bgcolor: `${activeCategoryObj?.accent || BRAND_TOKENS.primary}14`,
+                  color: activeCategoryObj?.accent || BRAND_TOKENS.primary,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0
                 }}
               >
-                <Refresh />
-              </IconButton>
+                <CategoryIcon name={activeCategoryObj?.iconName} />
+              </Box>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography variant="h3" sx={{ fontWeight: 800, lineHeight: 1.2 }}>
+                  {dynamicTitle}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {REGION.subtitle} · {kpiSummary.scopeLabel} ({filteredData.length} desa)
+                </Typography>
+              </Box>
             </Box>
-          </Container>
-        </Box>
 
-        {/* Main Content */}
-        <Container maxWidth="xl" sx={{ py: 3 }}>
-        {loading ? (
-          <DashboardSkeleton />
-        ) : viewMode === 'peta' ? (
-          /* Peta Geospasial Mode */
-          <Fade in={!loading} timeout={300}>
-            <Box>
-              <GeospatialMap />
-            </Box>
-          </Fade>
-        ) : (
-          /* Mode Analisis */
-          <Fade in={!loading} timeout={300}>
-            <Box>
-              {/* KPI Cards Section */}
-              <Box sx={{ mb: 4 }}>
-                <KPICards
-                  analysisData={analysisData}
-                  totalVillages={filteredData.length}
-                  loading={loading}
+            <Stack direction="row" spacing={1} sx={{ flexShrink: 0, width: { xs: '100%', sm: 'auto' } }}>
+              {isMobile && (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<FilterListRounded />}
+                  onClick={() => setMobileFilterOpen(true)}
+                  sx={{ flex: { xs: 1, sm: 'none' }, whiteSpace: 'nowrap' }}
+                >
+                  Filter {activeChips.length > 0 ? `(${activeChips.length})` : ''}
+                </Button>
+              )}
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={<RefreshRounded />}
+                onClick={() => fetchData(true)}
+                disabled={loading}
+                sx={{
+                  borderColor: BRAND_TOKENS.border,
+                  color: BRAND_TOKENS.textSecondary,
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0
+                }}
+              >
+                Segarkan
+              </Button>
+            </Stack>
+          </Paper>
+
+          {/* Active Filter Chips */}
+          {viewMode === VIEW_MODES.ANALISIS && activeChips.length > 0 && (
+            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 2.5 }}>
+              {activeChips.map((chip) => (
+                <Chip
+                  key={chip.key}
+                  label={chip.label}
+                  size="small"
+                  color="primary"
+                  variant="outlined"
+                  deleteIcon={<CloseRounded sx={{ fontSize: 15 }} />}
+                  onDelete={chip.onDelete}
+                  sx={{ bgcolor: BRAND_TOKENS.surface }}
+                />
+              ))}
+            </Stack>
+          )}
+
+          {/* Error Banner */}
+          {error && (
+            <Alert
+              severity="error"
+              sx={{ mb: 3 }}
+              action={
+                <Button color="inherit" size="small" onClick={() => fetchData(true)}>
+                  Muat Ulang
+                </Button>
+              }
+            >
+              {error}
+            </Alert>
+          )}
+
+          {/* Main Content */}
+          {loading ? (
+            <DashboardSkeleton />
+          ) : viewMode === VIEW_MODES.PETA ? (
+            <Suspense
+              fallback={
+                <Paper sx={{ p: 3 }}>
+                  <Skeleton variant="text" width="35%" height={34} sx={{ mb: 2 }} />
+                  <Skeleton variant="rounded" height={520} />
+                </Paper>
+              }
+            >
+              <GeospatialMap podesData={villages} />
+            </Suspense>
+          ) : (
+            <Stack spacing={4}>
+              {/* KPI Strip */}
+              <Box>
+                <KPICards summary={kpiSummary} loading={loading} />
+              </Box>
+
+              {/* Indicator Analysis Section — Generalized for ALL categories */}
+              <Box component="section">
+                {filters.indicator === INDICATOR_ALL ? (
+                  <>
+                    <Box sx={{ mb: 2 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <AssessmentRounded sx={{ color: BRAND_TOKENS.primary, fontSize: 22 }} />
+                        <Typography variant="h4" sx={{ fontWeight: 700 }}>
+                          Ringkasan Seluruh Indikator
+                        </Typography>
+                      </Box>
+                      <Typography variant="body2" color="text.secondary">
+                        Klik indikator untuk membuka grafik distribusi, peringkat, dan statistik rinci.
+                      </Typography>
+                    </Box>
+
+                    <Accordion
+                      key={activeCategoryObj?.id}
+                      type="multiple"
+                      defaultOpenKeys={indicatorOptions[0] ? [indicatorOptions[0].key] : []}
+                      persistKey={`podes-${activeCategoryObj?.id}`}
+                      allowToggleAll
+                      allKeys={indicatorOptions.map((ind) => ind.key)}
+                    >
+                      {indicatorOptions.map((indicator) => (
+                        <AccordionItem
+                          key={indicator.key}
+                          id={indicator.key}
+                          title={indicator.label}
+                          typeLabel={indicator.type === 'quantitative' ? 'Kuantitatif' : 'Kualitatif'}
+                          previewMetric={getIndicatorPreviewMetric(indicator, filteredData)}
+                        >
+                          <UnifiedIndicatorView indicator={indicator} dataset={filteredData} />
+                        </AccordionItem>
+                      ))}
+                    </Accordion>
+                  </>
+                ) : (
+                  <Paper sx={{ p: { xs: 2, sm: 3 } }}>
+                    <UnifiedIndicatorView
+                      indicator={selectedIndicatorObj}
+                      indicatorKey={filters.indicator}
+                      categoryKey={activeCategoryObj?.key}
+                      dataset={filteredData}
+                    />
+                  </Paper>
+                )}
+              </Box>
+
+              {/* Below-the-fold Comparison Section (content-visibility: auto) */}
+              <Box component="section" className="deferred-section">
+                <ComparisonView
+                  villages={filteredData}
+                  dataset={filteredData}
+                  currentCategory={activeCategoryObj?.key}
                 />
               </Box>
 
-              {/* Ringkasan Seluruh Indikator Section - Generic for ALL categories */}
-              {filters.indicator === 'Semua' && (
-                <>
-                  {/* Use legacy IndicatorsSummary for quantitative categories (Pendidikan, Kesehatan) */}
-                  {(filters.category === 'Pendidikan' || filters.category === 'Kesehatan') && (
-                    <IndicatorsSummary 
-                      categoryKey={filters.category}
-                      data={data}
-                      filteredData={filteredData}
-                    />
-                  )}
-                  
-                  {/* Use new SummaryAccordionSection for qualitative categories */}
-                  {(filters.category === 'Infrastruktur & Konektivitas' || filters.category === 'Lingkungan & Kebencanaan') && (
-                    <SummaryAccordionSection
-                      categoryKey={filters.category}
-                      data={data}
-                      filteredData={filteredData}
-                      filters={filters}  // Pass filters for single indicator handling
-                      allowToggleAll={true}
-                      accordionType="single"
-                    />
-                  )}
-                </>
-              )}
-
-              {/* Universal Single Indicator Analysis - Same proven component as "Semua Indikator" */}
-              {filters.indicator !== 'Semua' && selectedIndicatorKey && (
-                <Box sx={{ mb: 4 }}>
-                  <Typography variant="h6" sx={{ 
-                    fontWeight: 600, 
-                    mb: 3, 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    gap: 1 
-                  }}>
-                    🎯 Analisis: {(() => {
-                      try {
-                        const indicators = getIndicatorsForCategory(filters.category) || {};
-                        return indicators[selectedIndicatorKey] || selectedIndicatorKey;
-                      } catch (e) {
-                        console.error("getIndicatorsForCategory failed in render", e);
-                        return selectedIndicatorKey;
-                      }
-                    })()}
-                  </Typography>
-                  
-                  {/* Use the exact same proven UniversalIndicatorPanel from "Semua Indikator" */}
-                  <UniversalIndicatorPanel
-                    categoryKey={filters.category.toLowerCase()}
-                    indicatorKey={selectedIndicatorKey}
-                    dataset={metadata?.villages || filteredData}
-                    isOpen={true}
-                    loading={loading}
-                  />
-                </Box>
-              )}
-
-              {/* Old Charts Section removed - now handled by IndicatorDetailPanel in IndicatorsSummary */}
-
-              {/* Enhanced Village Comparison Section - Larger & More Responsive */}
-              <Box sx={{ mb: 4 }}>
-                <Card 
-                  elevation={0}
-                  sx={{ 
-                    border: '1px solid #e5e7eb',
-                    borderRadius: 3,
-                    bgcolor: 'background.paper',
-                    minHeight: 600 // Make it larger
-                  }}
-                >
-                  <CardContent sx={{ p: 2 }}>
-                    <ComparisonView
-                      villages={filteredData}
-                      dataset={filteredData}
-                      currentCategory={filters.category}
-                    />
-                  </CardContent>
-                </Card>
+              {/* Below-the-fold Full Data Table (content-visibility: auto) */}
+              <Box component="section" className="deferred-section">
+                <FullDataTable
+                  categoryKey={activeCategoryObj?.key}
+                  rows={filteredData}
+                />
               </Box>
-
-              {/* Full Data Table Section - Always Visible */}
-              <FullDataTable
-                categoryKey={filters.category}
-                rows={filteredData}
-                debug={new URLSearchParams(window.location.search).has('debugTable')}
-              />
-
-              {/* Bottom Information Section */}
-              <Box sx={{ mt: 6, mb: 4 }}>
-                <Card 
-                  elevation={0}
-                  sx={{ 
-                    border: '1px solid #e5e7eb',
-                    borderRadius: 3,
-                    bgcolor: '#f8fafc'
-                  }}
-                >
-                  <CardContent sx={{ p: 4 }}>
-                    <Grid container spacing={4} alignItems="center">
-                      <Grid size={{ xs: 12, md: 4 }}>
-                        <Box sx={{ textAlign: 'center' }}>
-                          <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: '#1f2937' }}>
-                            📊 Data: Podes 2024 - BPS
-                          </Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            Sumber data resmi terpercaya
-                          </Typography>
-                        </Box>
-                      </Grid>
-                      <Grid size={{ xs: 12, md: 4 }}>
-                        <Box sx={{ textAlign: 'center' }}>
-                          <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: '#1f2937' }}>
-                            📈 Total Desa Dianalisis: {filteredData.length}
-                          </Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            Cakupan analisis komprehensif
-                          </Typography>
-                        </Box>
-                      </Grid>
-                      <Grid size={{ xs: 12, md: 4 }}>
-                        <Box sx={{ textAlign: 'center' }}>
-                          <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, color: '#1f2937' }}>
-                            🎯 Kategori: {filters.category}
-                          </Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            Focus area analisis
-                          </Typography>
-                        </Box>
-                      </Grid>
-                    </Grid>
-                  </CardContent>
-                </Card>
-              </Box>
-            </Box>
-          </Fade>
-        )}
-        </Container>
+            </Stack>
+          )}
+        </Box>
       </Box>
-    </Box>
-    </Box>
+    </Container>
   );
-};
-
-export default AnalysisPage;
+}

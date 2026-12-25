@@ -6,97 +6,124 @@ const compression = require('compression');
 const fs = require('fs');
 const path = require('path');
 
-// Import routes
 const villageRoutes = require('./routes/villages');
+const { getPodesData, getCatalog } = require('../shared/podesEngine');
 
 const app = express();
-const PORT = process.env.PORT || 5001;
+const PORT = Number(process.env.PORT) || 5001;
+const IS_PROD = process.env.NODE_ENV === 'production';
 
-// Global variable to store PODES data in memory
+// Load dataset into memory once at startup
 let podesData = [];
-
-// Load PODES data into memory on server start
-function loadPodesData() {
-  try {
-    const dataPath = path.join(__dirname, 'data', 'data_podes_2024.json');
-    const rawData = fs.readFileSync(dataPath, 'utf8');
-    podesData = JSON.parse(rawData);
-    console.log(`✅ PODES data loaded successfully: ${podesData.length} villages`);
-  } catch (error) {
-    console.error('❌ Error loading PODES data:', error.message);
-    process.exit(1);
-  }
+try {
+  podesData = getPodesData();
+  console.log(`PODES data loaded: ${podesData.length} villages`);
+} catch (error) {
+  console.error('Error loading PODES data:', error.message);
+  process.exit(1);
 }
 
-// Middleware
-app.use(helmet()); // Security headers
-app.use(cors()); // Enable CORS
-app.use(compression()); // Compress responses
-app.use(morgan('combined')); // Logging
+// Security & HTTP middleware
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: false
+  })
+);
+
+const allowedOrigins = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean)
+  : null;
+
+app.use(
+  cors({
+    origin: allowedOrigins && allowedOrigins.length > 0 ? allowedOrigins : true
+  })
+);
+app.use(compression());
+app.use(morgan(IS_PROD ? 'combined' : 'dev'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Make podesData available to all routes
+// Attach dataset to requests
 app.use((req, res, next) => {
   req.podesData = podesData;
   next();
 });
 
-// Routes
+// API routes
 app.use('/api/villages', villageRoutes);
 
-// Health check endpoint
 app.get('/api/health', (req, res) => {
+  const catalog = getCatalog();
   res.json({
     status: 'OK',
-    message: 'PODES Batu API Server is running',
+    message: `PODES ${catalog.region.name} ${catalog.region.year} API Server is running`,
     timestamp: new Date().toISOString(),
     dataCount: podesData.length
   });
 });
 
-// Root endpoint
-app.get('/', (req, res) => {
-  res.json({
-    message: 'PODES Batu 2024 Dashboard API',
-    version: '1.0.0',
-    endpoints: [
-      'GET /api/health - Health check',
-      'GET /api/villages - Get all villages with optional filtering',
-      'GET /api/villages/compare - Compare specific villages',
-      'GET /api/metadata - Get metadata for filters'
-    ]
+// Optional production static serving (for single-service Render / VPS deployment)
+const clientDistDir = path.resolve(__dirname, '../client/dist');
+const hasClientBuild = IS_PROD && fs.existsSync(path.join(clientDistDir, 'index.html'));
+
+if (hasClientBuild) {
+  app.use(
+    express.static(clientDistDir, {
+      maxAge: '1y',
+      immutable: true,
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('.html') || filePath.endsWith('.geojson')) {
+          res.setHeader('Cache-Control', 'public, max-age=300');
+        }
+      }
+    })
+  );
+
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    return res.sendFile(path.join(clientDistDir, 'index.html'));
   });
-});
+} else {
+  app.get('/', (req, res) => {
+    const catalog = getCatalog();
+    res.json({
+      message: `PODES ${catalog.region.name} ${catalog.region.year} Dashboard API`,
+      version: '2.0.0',
+      endpoints: [
+        'GET /api/health - Health check',
+        'GET /api/villages - Get all villages with optional filtering',
+        'GET /api/villages/compare?ids=id1,id2 - Compare specific villages',
+        'GET /api/villages/metadata - Get metadata and indicator catalog'
+      ]
+    });
+  });
+}
 
 // 404 handler
-app.use('*', (req, res) => {
+app.use((req, res) => {
   res.status(404).json({
+    success: false,
     error: 'Not Found',
     message: `Route ${req.originalUrl} not found`
   });
 });
 
-// Error handler
+// Global error handler
 app.use((error, req, res, next) => {
-  console.error('Error:', error.message);
+  console.error('Unhandled error:', error.message);
   res.status(500).json({
+    success: false,
     error: 'Internal Server Error',
-    message: process.env.NODE_ENV === 'production' ? 'Something went wrong' : error.message
+    message: IS_PROD ? 'Something went wrong' : error.message
   });
 });
 
-// Start server
-function startServer() {
-  loadPodesData();
-  
+if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`🚀 PODES Batu Server running on port ${PORT}`);
-    console.log(`📍 Health check: http://localhost:${PORT}/api/health`);
-    console.log(`🌐 API Base URL: http://localhost:${PORT}/api`);
+    console.log(`PODES API Server listening on http://localhost:${PORT}`);
   });
 }
-
-startServer();
 
 module.exports = app;

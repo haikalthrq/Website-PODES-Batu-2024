@@ -1,306 +1,278 @@
-/**
- * Universal Full Data Table Component
- * Displays complete data for any category with proper sorting, export, and formatting
- */
 import React, { useState, useMemo, useCallback } from 'react';
 import {
   Box,
   Paper,
   Typography,
   Button,
-  IconButton,
-  Tooltip,
   Table,
   TableHead,
   TableBody,
   TableRow,
   TableCell,
-  TableContainer
+  TableContainer,
+  TextField,
+  InputAdornment,
+  Chip,
+  Stack
 } from '@mui/material';
 import {
-  Download,
-  Info,
-  KeyboardArrowUp,
-  KeyboardArrowDown,
-  UnfoldMore
+  FileDownloadRounded,
+  KeyboardArrowUpRounded,
+  KeyboardArrowDownRounded,
+  UnfoldMoreRounded,
+  SearchRounded,
+  TableChartRounded
 } from '@mui/icons-material';
-import { getColumnsForCategory } from '../../../config/table/index.js';
-import { multiSort, updateSortState } from '../../../analysis/utils/sorters.js';
-import { exportToExcel, generateExportFilename } from '../../../analysis/utils/exporters.js';
+import { FIELDS, findIndicator, getTableColumnsForCategory } from '../../../config/catalog';
+import { multiSort, updateSortState } from '../../../utils/tableUtils';
+import { exportRowsToCSV } from '../../../utils/exporters';
+import { formatNumberID } from '../../../utils/indicatorAnalytics';
+import { getSemanticCategoryColor } from '../../../theme/chartPalette';
+import { BRAND_TOKENS } from '../../../theme/theme';
 
-/**
- * FullDataTable Props
- * @param {string} categoryKey - Category identifier
- * @param {Array} rows - Raw data rows from API
- * @param {string} className - Additional CSS classes
- * @param {Function} onExport - Custom export handler (optional)
- * @param {boolean} debug - Enable debug logging
- */
-const FullDataTable = ({ 
-  categoryKey, 
-  rows = [], 
-  className = '',
-  onExport,
-  debug = false
-}) => {
+export default function FullDataTable({ categoryKey, rows = [] }) {
   const [sortState, setSortState] = useState([]);
-  
-  // Get column configuration for this category
-  const columns = useMemo(() => {
-    const cols = getColumnsForCategory(categoryKey);
-    if (debug) {
-      console.log(`[FullDataTable] Columns for ${categoryKey}:`, cols);
-    }
-    return cols;
-  }, [categoryKey, debug]);
+  const [searchQuery, setSearchQuery] = useState('');
 
-  // Process rows with column accessors for display
-  const displayRows = useMemo(() => {
-    if (!rows?.length || !columns?.length) return [];
-    
-    const processed = rows.map((row, index) => {
-      const displayRow = { ...row, _originalIndex: index };
-      
-      // Apply column accessors to get display values
-      columns.forEach(column => {
-        if (column.accessor && typeof column.accessor === 'function') {
-          displayRow[column.key] = column.accessor(row);
-        } else {
-          // Fallback: use dataKey or key directly
-          const value = row[column.dataKey || column.key];
-          displayRow[column.key] = value ?? '-';
-        }
-      });
-      
-      return displayRow;
-    });
+  const columns = useMemo(() => getTableColumnsForCategory(categoryKey), [categoryKey]);
 
-    if (debug) {
-      console.log(`[FullDataTable] Processed ${processed.length} rows for ${categoryKey}`);
-      console.log(`[FullDataTable] Sample processed row:`, processed[0]);
-    }
-
-    return processed;
-  }, [rows, columns, debug]);
-
-  // Sort processed rows
-  const sortedRows = useMemo(() => {
-    if (!sortState.length) return displayRows;
-    
-    // Convert sortState to use column keys for multiSort
-    const adaptedSortState = sortState.map(sort => ({
-      ...sort,
-      key: sort.key // This should match column.key which is the display key
-    }));
-    
-    return multiSort(displayRows, adaptedSortState, columns);
-  }, [displayRows, sortState, columns]);
-
-  // Handle column header click for sorting
-  const handleSortClick = useCallback((columnKey) => {
-    const newSortState = updateSortState(sortState, columnKey, null);
-    setSortState(newSortState);
-  }, [sortState]);
-
-  // Handle export to Excel
-  const handleExport = useCallback(() => {
-    if (onExport) {
-      onExport(sortedRows, columns);
-    } else {
-      const filename = generateExportFilename(categoryKey);
-      exportToExcel(sortedRows, columns, filename);
-    }
-  }, [onExport, sortedRows, columns, categoryKey]);
-
-  // Get sort direction for a column
-  const getSortDirection = (columnKey) => {
-    const sortItem = sortState.find(s => s.key === columnKey);
-    return sortItem?.direction || null;
-  };
-
-  // Get aria-sort value for accessibility
-  const getAriaSort = (columnKey) => {
-    const direction = getSortDirection(columnKey);
-    switch (direction) {
-      case 'asc': return 'ascending';
-      case 'desc': return 'descending';
-      default: return 'none';
-    }
-  };
-
-  // Render sort icon based on current state
-  const renderSortIcon = (columnKey) => {
-    const direction = getSortDirection(columnKey);
-    switch (direction) {
-      case 'asc':
-        return <KeyboardArrowUp sx={{ fontSize: 16, color: 'primary.main' }} />;
-      case 'desc':
-        return <KeyboardArrowDown sx={{ fontSize: 16, color: 'primary.main' }} />;
-      default:
-        return <UnfoldMore sx={{ fontSize: 16, color: 'text.secondary' }} />;
-    }
-  };
-
-  // If no data, show message
-  if (!displayRows?.length) {
-    return (
-      <Paper sx={{ p: 3, textAlign: 'center' }} className={className}>
-        <Typography variant="body1" color="text.secondary">
-          Tidak ada data untuk ditampilkan
-        </Typography>
-      </Paper>
+  const searchedRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((row) =>
+      `${row[FIELDS.village] || ''} ${row[FIELDS.district] || ''}`.toLowerCase().includes(q)
     );
-  }
+  }, [rows, searchQuery]);
+
+  const sortedRows = useMemo(
+    () => multiSort(searchedRows, sortState, columns),
+    [searchedRows, sortState, columns]
+  );
+
+  const handleSortClick = useCallback((columnKey) => {
+    setSortState((prev) => updateSortState(prev, columnKey, []));
+  }, []);
+
+  const handleExport = useCallback(() => {
+    exportRowsToCSV(sortedRows, columns, `podes-tabel-${categoryKey}`);
+  }, [sortedRows, columns, categoryKey]);
+
+  const getSortDirection = (columnKey) =>
+    sortState.find((s) => s.key === columnKey)?.direction || null;
+
+  const getAriaSort = (columnKey) => {
+    const dir = getSortDirection(columnKey);
+    if (dir === 'asc') return 'ascending';
+    if (dir === 'desc') return 'descending';
+    return 'none';
+  };
+
+  const renderSortIcon = (columnKey) => {
+    const dir = getSortDirection(columnKey);
+    if (dir === 'asc') return <KeyboardArrowUpRounded sx={{ fontSize: 16, color: 'primary.main' }} />;
+    if (dir === 'desc') return <KeyboardArrowDownRounded sx={{ fontSize: 16, color: 'primary.main' }} />;
+    return <UnfoldMoreRounded sx={{ fontSize: 16, color: 'text.disabled' }} />;
+  };
 
   return (
-    <Paper className={className} sx={{ width: '100%', overflow: 'hidden' }}>
-      {/* Header */}
+    <Paper sx={{ width: '100%', overflow: 'hidden' }}>
+      {/* Table Header & Controls */}
       <Box
         sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
           px: { xs: 2, sm: 3 },
           py: 2,
-          borderBottom: 1,
-          borderColor: 'divider',
-          bgcolor: 'grey.50'
+          borderBottom: `1px solid ${BRAND_TOKENS.border}`,
+          bgcolor: BRAND_TOKENS.canvas,
+          display: 'flex',
+          flexDirection: { xs: 'column', sm: 'row' },
+          justifyContent: 'space-between',
+          alignItems: { xs: 'stretch', sm: 'center' },
+          gap: 1.5
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Typography variant="h6" component="h2" sx={{ fontWeight: 600 }}>
-            Tabel Lengkap ({displayRows.length} baris)
-          </Typography>
-          <Tooltip title="Klik header kolom untuk mengurutkan data">
-            <IconButton size="small">
-              <Info fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          <TableChartRounded sx={{ color: BRAND_TOKENS.primary, fontSize: 22 }} />
+          <Box>
+            <Typography id="full-data-table-title" variant="h5" sx={{ fontWeight: 700, lineHeight: 1.25 }}>
+              Tabel Data Lengkap ({sortedRows.length} desa)
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Kategori {categoryKey} · Klik header kolom untuk mengurutkan
+            </Typography>
+          </Box>
         </Box>
-        
-        <Button
-          variant="contained"
-          startIcon={<Download />}
-          onClick={handleExport}
-          size="small"
-          sx={{ 
-            minWidth: 120,
-            bgcolor: '#22c55e',
-            color: 'white',
-            '&:hover': {
-              bgcolor: '#16a34a'
-            },
-            '&:active': {
-              bgcolor: '#15803d'
-            },
-            fontWeight: 600,
-            boxShadow: '0 2px 4px rgba(34, 197, 94, 0.2)'
-          }}
-        >
-          Download Excel
-        </Button>
+
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} alignItems={{ xs: 'stretch', sm: 'center' }}>
+          <TextField
+            size="small"
+            placeholder="Cari desa atau kecamatan..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            sx={{ minWidth: { sm: 220 } }}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchRounded fontSize="small" sx={{ color: 'text.secondary' }} />
+                </InputAdornment>
+              )
+            }}
+          />
+          <Button
+            variant="contained"
+            color="secondary"
+            size="small"
+            startIcon={<FileDownloadRounded />}
+            onClick={handleExport}
+            disabled={sortedRows.length === 0}
+            sx={{ whiteSpace: 'nowrap', px: 2, py: 0.95 }}
+          >
+            Unduh CSV
+          </Button>
+        </Stack>
       </Box>
 
-      {/* Table */}
-      <TableContainer sx={{ maxHeight: 600 }}>
-        <Table stickyHeader size="small">
+      {/* Keyboard-scrollable table region with sticky header & sticky village column */}
+      <TableContainer
+        tabIndex={0}
+        role="region"
+        aria-labelledby="full-data-table-title"
+        sx={{ maxHeight: 540, overflow: 'auto' }}
+        className="custom-scroll"
+      >
+        <Table stickyHeader size="small" sx={{ borderCollapse: 'separate', borderSpacing: 0 }}>
           <TableHead>
             <TableRow>
-              {columns.map((column) => (
+              {columns.map((col) => (
                 <TableCell
-                  key={column.key}
-                  align={column.type === 'number' ? 'right' : 'left'}
-                  aria-sort={getAriaSort(column.key)}
+                  key={col.key}
+                  align={col.type === 'number' ? 'right' : 'left'}
+                  aria-sort={getAriaSort(col.key)}
+                  onClick={() => handleSortClick(col.key)}
                   sx={{
-                    fontWeight: 600,
-                    bgcolor: 'grey.100',
+                    minWidth: col.minWidth || 120,
                     cursor: 'pointer',
                     userSelect: 'none',
-                    '&:hover': {
-                      bgcolor: 'grey.200'
-                    },
-                    width: column.width || 'auto',
-                    minWidth: column.width ? `${column.width}px` : 'auto'
+                    whiteSpace: 'nowrap',
+                    borderBottom: `1px solid ${BRAND_TOKENS.border}`,
+                    ...(col.sticky && {
+                      position: 'sticky',
+                      left: 0,
+                      zIndex: 4,
+                      bgcolor: BRAND_TOKENS.subtle,
+                      boxShadow: '2px 0 4px rgba(15, 76, 129, 0.05)'
+                    }),
+                    '&:hover': { bgcolor: '#e2e8f0' }
                   }}
-                  onClick={() => handleSortClick(column.key)}
                 >
                   <Box
                     sx={{
-                      display: 'flex',
+                      display: 'inline-flex',
                       alignItems: 'center',
-                      justifyContent: column.type === 'number' ? 'flex-end' : 'flex-start',
-                      gap: 0.5
+                      gap: 0.5,
+                      justifyContent: col.type === 'number' ? 'flex-end' : 'flex-start'
                     }}
                   >
-                    <Typography variant="subtitle2" component="span">
-                      {column.label}
-                    </Typography>
-                    {renderSortIcon(column.key)}
+                    <span>{col.label}</span>
+                    {renderSortIcon(col.key)}
                   </Box>
                 </TableCell>
               ))}
             </TableRow>
           </TableHead>
           <TableBody>
-            {sortedRows.map((row, index) => (
-              <TableRow 
-                key={row._originalIndex ?? index}
-                hover
-                sx={{ 
-                  '&:nth-of-type(odd)': { bgcolor: 'action.hover' },
-                  '&:hover': { bgcolor: 'action.selected' }
-                }}
-              >
-                {columns.map((column) => (
-                  <TableCell
-                    key={column.key}
-                    align={column.type === 'number' ? 'right' : 'left'}
-                    sx={{
-                      py: 1,
-                      fontVariantNumeric: column.type === 'number' ? 'tabular-nums' : 'normal',
-                      color: 'text.primary'
-                    }}
-                  >
-                    {row[column.key]}
-                  </TableCell>
-                ))}
+            {sortedRows.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={columns.length} align="center" sx={{ py: 5, color: 'text.secondary' }}>
+                  Tidak ada data desa yang cocok dengan pencarian &ldquo;{searchQuery}&rdquo;.
+                </TableCell>
               </TableRow>
-            ))}
+            ) : (
+              sortedRows.map((row, idx) => (
+                <TableRow
+                  key={row[FIELDS.id] ?? idx}
+                  hover
+                  sx={{
+                    '&:nth-of-type(even)': { bgcolor: '#fafbfd' }
+                  }}
+                >
+                  {columns.map((col) => {
+                    const rawVal = row[col.dataKey];
+                    const isSticky = Boolean(col.sticky);
+                    const cellSx = {
+                      py: 1.15,
+                      borderBottom: `1px solid ${BRAND_TOKENS.border}`,
+                      ...(isSticky && {
+                        position: 'sticky',
+                        left: 0,
+                        zIndex: 1,
+                        bgcolor: idx % 2 === 1 ? '#fafbfd' : BRAND_TOKENS.surface,
+                        fontWeight: 600,
+                        boxShadow: '2px 0 4px rgba(15, 76, 129, 0.04)'
+                      })
+                    };
+
+                    if (col.type === 'number') {
+                      return (
+                        <TableCell key={col.key} align="right" className="tabular-nums" sx={cellSx}>
+                          {formatNumberID(rawVal)}
+                        </TableCell>
+                      );
+                    }
+
+                    // Render qualitative indicator columns with subtle semantic chips
+                    if (col.key !== FIELDS.village && col.key !== FIELDS.district) {
+                      const indMeta = findIndicator(col.dataKey, categoryKey);
+                      const color = getSemanticCategoryColor(rawVal, {
+                        polarity: indMeta?.polarity || 'positive'
+                      });
+                      return (
+                        <TableCell key={col.key} sx={cellSx}>
+                          <Chip
+                            size="small"
+                            label={rawVal ?? '-'}
+                            sx={{
+                              bgcolor: `${color}15`,
+                              color,
+                              fontWeight: 600,
+                              fontSize: '0.72rem'
+                            }}
+                          />
+                        </TableCell>
+                      );
+                    }
+
+                    return (
+                      <TableCell key={col.key} sx={cellSx}>
+                        {rawVal ?? '-'}
+                      </TableCell>
+                    );
+                  })}
+                </TableRow>
+              ))
+            )}
           </TableBody>
         </Table>
       </TableContainer>
 
-      {/* Footer with row count */}
       <Box
         sx={{
           px: { xs: 2, sm: 3 },
-          py: 1.5,
-          borderTop: 1,
-          borderColor: 'divider',
-          bgcolor: 'grey.50',
+          py: 1.25,
+          borderTop: `1px solid ${BRAND_TOKENS.border}`,
+          bgcolor: BRAND_TOKENS.canvas,
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: 'center'
+          flexWrap: 'wrap',
+          gap: 1
         }}
       >
-        <Typography variant="body2" color="text.secondary">
-          Total: {displayRows.length} desa/kelurahan
+        <Typography variant="caption" color="text.secondary" className="tabular-nums">
+          Menampilkan {sortedRows.length} dari {rows.length} desa/kelurahan
         </Typography>
-        <Typography variant="body2" color="text.secondary">
-          Kategori: {categoryKey}
+        <Typography variant="caption" color="text.secondary">
+          Gunakan scroll horizontal atau tombol panah untuk melihat seluruh kolom
         </Typography>
       </Box>
-      
-      {/* Debug info */}
-      {debug && (
-        <Box sx={{ p: 2, bgcolor: 'yellow.50', fontSize: '0.75rem' }}>
-          <Typography variant="caption">
-            [DEBUG] Category: {categoryKey} | Columns: {columns.length} | Rows: {displayRows.length}
-          </Typography>
-        </Box>
-      )}
     </Paper>
   );
-};
-
-export default FullDataTable;
+}

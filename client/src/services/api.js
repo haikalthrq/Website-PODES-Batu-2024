@@ -1,67 +1,119 @@
 import axios from 'axios';
+import { REGION } from '../config/catalog';
 
-const API_BASE_URL = 'http://localhost:5001/api';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
+const CACHE_TTL_MS = 5 * 60 * 1000;
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 10000,
+  timeout: 12000,
   headers: {
-    'Content-Type': 'application/json',
-  },
+    'Content-Type': 'application/json'
+  }
 });
 
+// In-memory cache & in-flight deduplication to avoid duplicate network fetches across pages
+const cacheStore = new Map();
+const inflightStore = new Map();
+
+function buildCacheKey(prefix, params) {
+  if (!params || Object.keys(params).length === 0) return prefix;
+  const sorted = Object.keys(params)
+    .sort()
+    .map((k) => `${k}=${String(params[k])}`)
+    .join('&');
+  return `${prefix}?${sorted}`;
+}
+
+async function cachedRequest(key, fetcher, { force = false } = {}) {
+  const now = Date.now();
+  if (!force) {
+    const cached = cacheStore.get(key);
+    if (cached && now - cached.ts < CACHE_TTL_MS) {
+      return cached.value;
+    }
+    if (inflightStore.has(key)) {
+      return inflightStore.get(key);
+    }
+  }
+
+  const promise = Promise.resolve()
+    .then(fetcher)
+    .then((value) => {
+      cacheStore.set(key, { value, ts: Date.now() });
+      return value;
+    })
+    .finally(() => {
+      inflightStore.delete(key);
+    });
+
+  inflightStore.set(key, promise);
+  return promise;
+}
+
 export const podesService = {
-  // Get all villages data with optional filtering
-  getAllVillages: async (params = {}) => {
-    try {
-      const response = await api.get('/villages', { params });
-      // Server responds with shape: { success, data: [...], count, ... }
-      // Return only the data array to simplify consumers
-      return response.data?.data ?? [];
-    } catch (error) {
-      console.error('Error fetching villages:', error);
-      throw error;
-    }
+  getAllVillages: async (params = {}, options = {}) => {
+    const key = buildCacheKey('villages', params);
+    return cachedRequest(
+      key,
+      async () => {
+        const response = await api.get('/villages', { params });
+        return response.data?.data ?? [];
+      },
+      options
+    );
   },
 
-  // Get villages comparison data by IDs
-  getVillagesComparison: async (ids) => {
-    try {
-      const response = await api.get('/villages/compare', { 
-        params: { ids: ids.join(',') } 
-      });
-      return response.data?.data ?? [];
-    } catch (error) {
-      console.error('Error fetching villages comparison:', error);
-      throw error;
-    }
+  getVillagesComparison: async (ids, options = {}) => {
+    const idsStr = Array.isArray(ids) ? ids.join(',') : String(ids);
+    const key = buildCacheKey('compare', { ids: idsStr });
+    return cachedRequest(
+      key,
+      async () => {
+        const response = await api.get('/villages/compare', {
+          params: { ids: idsStr }
+        });
+        return response.data?.data ?? [];
+      },
+      options
+    );
   },
 
-  // Get metadata for filters
-  getMetadata: async () => {
-    try {
-      const response = await api.get('/villages/metadata');
-      // Debug removed
-      // Return the full response data since metadata is at top level
-      return response.data ?? {};
-    } catch (error) {
-      console.error('Error fetching metadata:', error);
-      throw error;
-    }
+  getMetadata: async (options = {}) => {
+    return cachedRequest(
+      'metadata',
+      async () => {
+        const response = await api.get('/villages/metadata');
+        return response.data ?? {};
+      },
+      options
+    );
   },
 
-  // Health check
-  healthCheck: async () => {
-    try {
-      const response = await api.get('/health');
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching health status:', error);
-      throw error;
-    }
+  getGeoJson: async (options = {}) => {
+    const url = REGION.map?.geoJsonUrl || '/kelurahan.geojson';
+    return cachedRequest(
+      `geojson:${url}`,
+      async () => {
+        const response = await fetch(url);
+        if (!response.ok) {
+          throw new Error(`Gagal memuat data peta (${response.status})`);
+        }
+        return response.json();
+      },
+      options
+    );
+  },
+
+  healthCheck: async (options = {}) => {
+    const response = await api.get('/health', { signal: options.signal });
+    return response.data;
+  },
+
+  clearCache: () => {
+    cacheStore.clear();
   }
 };
 
-// Alternative export for different import styles
 export const villageAPI = podesService;
 export default podesService;

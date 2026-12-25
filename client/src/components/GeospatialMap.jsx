@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet';
 import {
   Box,
@@ -7,411 +7,513 @@ import {
   FormControl,
   Select,
   MenuItem,
-  CircularProgress,
   Alert,
-  ListSubheader
+  Grid,
+  Chip,
+  Stack,
+  Skeleton,
+  IconButton,
+  Divider
 } from '@mui/material';
-import 'leaflet/dist/leaflet.css';
+import {
+  CloseRounded,
+  LocationOnRounded,
+  LayersRounded
+} from '@mui/icons-material';
 import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import '../styles/leaflet-custom.css';
+import {
+  CATEGORIES,
+  FIELDS,
+  REGION,
+  findIndicator,
+  getIndicatorsForCategory
+} from '../config/catalog';
+import { INDICATOR_ALL } from '../constants';
+import { podesService } from '../services/api';
+import {
+  computeDynamicNumericBreaks,
+  formatNumberID,
+  normalizeName
+} from '../utils/indicatorAnalytics';
+import {
+  SEMANTIC_COLORS,
+  SEQUENTIAL_NEGATIVE,
+  SEQUENTIAL_POSITIVE,
+  getSemanticCategoryColor,
+  getSequentialColor
+} from '../theme/chartPalette';
+import { BRAND_TOKENS } from '../theme/theme';
 
-// Fix Leaflet default icon issue
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
-  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
-  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
-});
-
-// Komponen untuk auto fit bounds dengan pembatasan
 function FitBounds({ geojson }) {
   const map = useMap();
-  
+
   useEffect(() => {
-    if (geojson && geojson.features && geojson.features.length > 0) {
-      const geoJsonLayer = L.geoJSON(geojson);
-      const bounds = geoJsonLayer.getBounds();
+    if (geojson?.features?.length > 0) {
+      const layer = L.geoJSON(geojson);
+      const bounds = layer.getBounds();
       if (bounds.isValid()) {
-        // Fit bounds dengan padding untuk tampilan lebih baik
-        map.fitBounds(bounds, {
-          padding: [20, 20], // Padding 20px dari edges
-          maxZoom: 13 // Prevent zooming in too much on initial load
-        });
+        map.fitBounds(bounds, { padding: [24, 24], maxZoom: 13 });
       }
     }
   }, [geojson, map]);
-  
+
   return null;
 }
 
-const GeospatialMap = () => {
+export default function GeospatialMap({ podesData: externalData }) {
   const [geoData, setGeoData] = useState(null);
-  const [podesData, setPodesData] = useState([]);
-  const [selectedCategory, setSelectedCategory] = useState('Semua');
-  const [selectedIndicator, setSelectedIndicator] = useState('Semua');
+  const [internalData, setInternalData] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState(CATEGORIES[0]?.key || INDICATOR_ALL);
+  const [selectedIndicatorKey, setSelectedIndicatorKey] = useState(
+    getIndicatorsForCategory(CATEGORIES[0]?.key, { scope: 'map' })[0]?.key || INDICATOR_ALL
+  );
+  const [selectedVillage, setSelectedVillage] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState('');
 
-  // Kategori utama (dengan opsi "Semua")
-  const categories = ['Semua', 'Pendidikan', 'Kesehatan', 'Infrastruktur & Konektivitas', 'Lingkungan & Kebencanaan'];
+  const podesData = externalData && externalData.length > 0 ? externalData : internalData;
+  const mapConfig = REGION.map;
+  const geoNameField = mapConfig?.geoNameField || 'nm_kelurahan';
 
-  // Mapping indikator per kategori (sama seperti di sidebar)
-  const indicatorsByCategory = {
-    'Semua': {
-      'Semua': 'Semua Indikator'
-    },
-    'Pendidikan': {
-      'jumlah_tk': 'Jumlah TK',
-      'jumlah_sd': 'Jumlah SD',
-      'jumlah_smp': 'Jumlah SMP',
-      'jumlah_sma': 'Jumlah SMA'
-    },
-    'Kesehatan': {
-      'jumlah_rs': 'Jumlah Rumah Sakit',
-      'jumlah_puskesmas': 'Jumlah Puskesmas',
-      'jumlah_puskesmas_inap': 'Jumlah Puskesmas Rawat Inap'
-    },
-    'Infrastruktur & Konektivitas': {
-      'jumlah_bts': 'Jumlah BTS',
-      'kekuatan_sinyal': 'Kekuatan Sinyal',
-      'jenis_sinyal_internet': 'Jenis Sinyal Internet',
-      'status_penerangan_jalan_surya': 'Penerangan Jalan Tenaga Surya',
-      'status_penerangan_jalan_utama': 'Penerangan Jalan Utama'
-    },
-    'Lingkungan & Kebencanaan': {
-      'status_peringatan_dini': 'Sistem Peringatan Dini',
-      'status_alat_keselamatan': 'Alat Keselamatan',
-      'status_rambu_evakuasi': 'Rambu Evakuasi',
-      'partisipasi_simulasi_bencana': 'Partisipasi Simulasi Bencana',
-      'partisipasi_gladi_siaga_bencana': 'Partisipasi Gladi Siaga Bencana',
-      'kejadian_tanah_longsor': 'Kejadian Tanah Longsor',
-      'kejadian_banjir': 'Kejadian Banjir',
-      'kejadian_gempa': 'Kejadian Gempa',
-      'status_tps': 'Tempat Penampungan Sampah (TPS)',
-      'status_tps3r': 'TPS 3R (Reduce, Reuse, Recycle)',
-      'status_dilakukan_pemilahan_sampah': 'Status Pemilahan Sampah',
-      'kebiasaan_pemilahan_sampah': 'Kebiasaan Pemilahan Sampah',
-      'warga_terlibat_olah_sampah': 'Partisipasi Warga Pengolahan Sampah',
-      'status_buang_sampah_dibakar': 'Status Sampah Dibakar',
-      'komunitas_lingkungan': 'Komunitas Lingkungan',
-      'kebiasaan_bakar_lahan': 'Kebiasaan Bakar Lahan',
-      'permukiman_bantaran_sungai': 'Permukiman Bantaran Sungai',
-      'sumber_pencemaran_air_dari_pabrik': 'Pencemaran Air dari Pabrik',
-      'jumlah_keluarga_pengguna_kayu_bakar': 'Jumlah Keluarga Pengguna Kayu Bakar'
-    }
-  };
-
-  // Handler untuk perubahan kategori
-  const handleCategoryChange = (newCategory) => {
-    setSelectedCategory(newCategory);
-    // Set indikator pertama dari kategori baru
-    const firstIndicator = Object.keys(indicatorsByCategory[newCategory])[0];
-    setSelectedIndicator(firstIndicator);
-  };
-
-  // Load data saat komponen di-mount
   useEffect(() => {
-    loadData();
-  }, []);
+    let active = true;
 
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      
-      // Load GeoJSON
-      const geoResponse = await fetch('/kelurahan.geojson');
-      if (!geoResponse.ok) throw new Error('Failed to load GeoJSON');
-      const geoJson = await geoResponse.json();
-      
-      // Load PODES data from correct endpoint
-      const podesResponse = await fetch('http://localhost:5001/api/villages');
-      if (!podesResponse.ok) throw new Error('Failed to load PODES data');
-      const podesResult = await podesResponse.json();
-      
-      // Extract data array from response (API returns { success, data, count, ... })
-      const podes = podesResult.data || [];
-      
-      console.log('✅ Data loaded:', {
-        geoFeatures: geoJson.features?.length,
-        podesVillages: podes.length
-      });
-      
-      // Debug: Check village name matching
-      console.log('📍 Sample GeoJSON names:', geoJson.features?.slice(0, 3).map(f => f.properties.nm_kelurahan));
-      console.log('📍 Sample PODES names:', podes.slice(0, 3).map(d => d.nama_desa));
-      
-      setGeoData(geoJson);
-      setPodesData(podes);
-      setLoading(false);
-    } catch (err) {
-      console.error('❌ Error loading data:', err);
-      setError(err.message);
-      setLoading(false);
-    }
-  };
-
-  // Fungsi untuk mendapatkan warna berdasarkan nilai
-  const getColor = (value, indicator) => {
-    // Jika "Semua" dipilih, gunakan warna netral/default
-    if (indicator === 'Semua') return '#94a3b8'; // Gray neutral color
-    
-    if (!value || value === 0 || value === 'Tidak Terdefinisi' || value === 'N/A') return '#f7f7f7';
-    
-    // Indikator kuantitatif (angka)
-    const quantitativeIndicators = [
-      'jumlah_tk', 'jumlah_sd', 'jumlah_smp', 'jumlah_sma',
-      'jumlah_rs', 'jumlah_puskesmas', 'jumlah_puskesmas_inap',
-      'jumlah_bts', 'jumlah_keluarga_pengguna_kayu_bakar'
-    ];
-    
-    if (quantitativeIndicators.includes(indicator)) {
-      // Range berbeda per indikator
-      const ranges = {
-        jumlah_tk: [0, 1, 2],
-        jumlah_sd: [0, 2, 4, 6],
-        jumlah_smp: [0, 1, 2],
-        jumlah_sma: [0, 1, 2],
-        jumlah_rs: [0, 1, 2],
-        jumlah_puskesmas: [0, 1, 2],
-        jumlah_puskesmas_inap: [0, 1, 2],
-        jumlah_bts: [0, 2, 4, 6],
-        jumlah_keluarga_pengguna_kayu_bakar: [0, 1, 2],
-      };
-
-      const range = ranges[indicator] || [0, 1, 2, 3];
-      const colors = ['#fee5d9', '#fcae91', '#fb6a4a', '#de2d26', '#a50f15'];
-      
-      for (let i = range.length - 1; i >= 0; i--) {
-        if (value >= range[i]) {
-          return colors[i];
+    async function loadResources() {
+      try {
+        setLoading(true);
+        setError('');
+        const tasks = [podesService.getGeoJson()];
+        if (!externalData || externalData.length === 0) {
+          tasks.push(podesService.getAllVillages());
         }
+        const [geoJson, fetchedVillages] = await Promise.all(tasks);
+        if (!active) return;
+        setGeoData(geoJson);
+        if (fetchedVillages) setInternalData(fetchedVillages);
+      } catch (err) {
+        if (active) {
+          setError(err.message || 'Gagal memuat data peta geospasial.');
+        }
+      } finally {
+        if (active) setLoading(false);
       }
-      return colors[0];
     }
-    
-    // Indikator kualitatif (kategori)
-    // Warna hijau untuk kondisi baik, merah untuk buruk, kuning untuk sedang
-    const colorMap = {
-      // Sinyal & Internet
-      'Sangat Kuat': '#10b981',
-      'Kuat': '#34d399',
-      'Lemah': '#fbbf24',
-      'Sangat Lemah': '#f87171',
-      '5G/4G/LTE': '#10b981',
-      '3G': '#fbbf24',
-      '2G': '#f87171',
-      
-      // Status Ada/Tidak Ada
-      'Ada': '#10b981',
-      'Ada, digunakan': '#059669',
-      'Ada, tidak digunakan': '#fbbf24',
-      'Ada, sebagian besar': '#34d399',
-      'Ada, sebagian kecil': '#fde047',
-      'Tidak Ada': '#f87171',
-      'Tidak ada': '#f87171',
-      
-      // Kebiasaan & Partisipasi
-      'Semua Keluarga': '#10b981',
-      'Sebagian Besar Keluarga': '#34d399',
-      'Sebagian Kecil Keluarga': '#fbbf24',
-      'Sebagian Besar Warga': '#34d399',
-      'Sebagian Kecil Warga': '#fde047',
-      'Ada, sebagian warga terlibat': '#34d399',
-      'Ada, semua warga terlibat': '#10b981',
-      
-      // Komunitas
-      'Ada, aktif': '#10b981',
-      'Ada, tidak aktif': '#fbbf24',
-      
-      // Ya/Tidak
-      'Ya': '#f87171',
-      'Tidak': '#10b981',
-      
-      // Default
-      'default': '#94a3b8'
+
+    loadResources();
+    return () => {
+      active = false;
     };
-    
-    return colorMap[value] || colorMap['default'];
+  }, [externalData]);
+
+  // Pre-index village data by normalized village name for O(1) polygon lookup
+  const villageByNormalizedName = useMemo(() => {
+    const map = new Map();
+    for (const row of podesData) {
+      map.set(normalizeName(row[FIELDS.village]), row);
+    }
+    return map;
+  }, [podesData]);
+
+  const categoryIndicators = useMemo(() => {
+    if (selectedCategory === INDICATOR_ALL) return [];
+    return getIndicatorsForCategory(selectedCategory, { scope: 'map' });
+  }, [selectedCategory]);
+
+  const activeIndicator = useMemo(() => {
+    if (selectedIndicatorKey === INDICATOR_ALL) return null;
+    return findIndicator(selectedIndicatorKey, selectedCategory);
+  }, [selectedIndicatorKey, selectedCategory]);
+
+  const handleCategoryChange = (nextCategory) => {
+    setSelectedCategory(nextCategory);
+    if (nextCategory === INDICATOR_ALL) {
+      setSelectedIndicatorKey(INDICATOR_ALL);
+      return;
+    }
+    const nextList = getIndicatorsForCategory(nextCategory, { scope: 'map' });
+    setSelectedIndicatorKey(nextList[0]?.key || INDICATOR_ALL);
   };
 
-  // Helper function untuk matching nama desa yang lebih fleksibel
-  const normalizeDesaName = (name) => {
-    return name?.toUpperCase().trim().replace(/\s+/g, '');
-  };
+  // Dynamic numeric breaks & qualitative legend entries derived strictly from dataset
+  const numericBreaks = useMemo(() => {
+    if (!activeIndicator || activeIndicator.type !== 'quantitative') return [];
+    return computeDynamicNumericBreaks(podesData, activeIndicator);
+  }, [podesData, activeIndicator]);
 
-  const findDesaData = (desaNameFromGeo) => {
-    const normalized = normalizeDesaName(desaNameFromGeo);
-    return podesData.find(d => normalizeDesaName(d.nama_desa) === normalized);
-  };
+  const legendItems = useMemo(() => {
+    if (!activeIndicator) {
+      return [{ label: 'Batas wilayah administratif', color: '#94a3b8' }];
+    }
+    if (activeIndicator.type === 'quantitative') {
+      const palette = activeIndicator.polarity === 'negative' ? SEQUENTIAL_NEGATIVE : SEQUENTIAL_POSITIVE;
+      return [
+        { label: `0 ${activeIndicator.unit || ''}`.trim(), color: SEMANTIC_COLORS.empty },
+        ...numericBreaks.map((brk, idx) => ({
+          label: `${brk.label} ${activeIndicator.unit || ''}`.trim(),
+          color: palette[Math.min(idx, palette.length - 1)]
+        }))
+      ];
+    }
 
-  // Style untuk setiap feature
-  const getFeatureStyle = (feature) => {
-    const desaName = feature.properties.nm_kelurahan;
-    const desaData = findDesaData(desaName);
-    
-    const value = desaData ? desaData[selectedIndicator] : 0;
-    
-    return {
-      fillColor: getColor(value, selectedIndicator),
-      weight: 2,
-      opacity: 1,
-      color: 'white',
-      dashArray: '3',
-      fillOpacity: 0.7
-    };
-  };
+    // Qualitative legend: collect unique values from actual data
+    const counts = new Map();
+    for (const row of podesData) {
+      const val = row[activeIndicator.dataKey] ?? 'Tidak Diketahui';
+      counts.set(val, (counts.get(val) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([val, count], idx) => ({
+        label: `${val} (${count})`,
+        color: getSemanticCategoryColor(val, {
+          polarity: activeIndicator.polarity || 'positive',
+          index: idx
+        })
+      }));
+  }, [activeIndicator, numericBreaks, podesData]);
 
-  // Event handlers untuk interaktivitas
-  const onEachFeature = (feature, layer) => {
-    const desaName = feature.properties.nm_kelurahan;
-    
-    // Update tooltip dynamically on mouseover
-    layer.on('mouseover', (e) => {
-      const desaData = findDesaData(desaName);
-      
-      // Jika "Semua" dipilih, tampilkan informasi desa saja
-      let tooltipContent;
-      if (selectedIndicator === 'Semua') {
-        tooltipContent = `<div style="padding: 8px;">
-          <strong>${feature.properties.nm_kelurahan}</strong><br/>
-          <em style="color: #6b7280; font-size: 0.875rem;">Pilih indikator spesifik untuk melihat data</em>
-        </div>`;
-      } else {
-        const value = desaData ? desaData[selectedIndicator] : 'N/A';
-        const indicatorLabel = indicatorsByCategory[selectedCategory]?.[selectedIndicator] || selectedIndicator;
-        
-        tooltipContent = `<div style="padding: 8px;">
-          <strong>${feature.properties.nm_kelurahan}</strong><br/>
-          ${indicatorLabel}: <strong>${value}</strong>
-        </div>`;
+  const getFillColor = useCallback(
+    (villageRow) => {
+      if (!activeIndicator) return '#94a3b8';
+      const val = villageRow?.[activeIndicator.dataKey];
+      if (activeIndicator.type === 'quantitative') {
+        return getSequentialColor(val, numericBreaks, activeIndicator.polarity);
       }
-      
-      layer.bindTooltip(tooltipContent, { 
-        permanent: false, 
-        direction: 'top',
-        className: 'custom-tooltip'
-      }).openTooltip();
-      
-      // Highlight style
-      layer.setStyle({
-        weight: 3,
-        color: '#666',
-        dashArray: '',
-        fillOpacity: 0.9
-      });
-    });
+      return getSemanticCategoryColor(val, { polarity: activeIndicator.polarity || 'positive' });
+    },
+    [activeIndicator, numericBreaks]
+  );
 
-    layer.on('mouseout', (e) => {
-      layer.closeTooltip();
-      layer.setStyle(getFeatureStyle(feature));
-    });
-  };
+  const getFeatureStyle = useCallback(
+    (feature) => {
+      const geoName = feature.properties?.[geoNameField];
+      const villageRow = villageByNormalizedName.get(normalizeName(geoName));
+      const isSelected =
+        selectedVillage &&
+        normalizeName(selectedVillage[FIELDS.village]) === normalizeName(geoName);
+
+      return {
+        fillColor: getFillColor(villageRow),
+        weight: isSelected ? 3 : 1.75,
+        opacity: 1,
+        color: isSelected ? BRAND_TOKENS.textPrimary : '#ffffff',
+        dashArray: isSelected ? '' : '2',
+        fillOpacity: isSelected ? 0.92 : 0.78
+      };
+    },
+    [geoNameField, villageByNormalizedName, selectedVillage, getFillColor]
+  );
+
+  const onEachFeature = useCallback(
+    (feature, layer) => {
+      const geoName = feature.properties?.[geoNameField] || 'Wilayah';
+      const villageRow = villageByNormalizedName.get(normalizeName(geoName));
+
+      layer.on({
+        mouseover: () => {
+          const districtText = villageRow?.[FIELDS.district]
+            ? `Kec. ${villageRow[FIELDS.district]}`
+            : '';
+          const valueText = activeIndicator
+            ? activeIndicator.type === 'quantitative'
+              ? `${formatNumberID(villageRow?.[activeIndicator.dataKey])} ${activeIndicator.unit || ''}`.trim()
+              : villageRow?.[activeIndicator.dataKey] ?? 'Tidak tersedia'
+            : 'Pilih indikator spesifik untuk melihat nilai';
+
+          const tooltipHtml = `
+            <div>
+              <div style="font-weight:700;font-size:13px;">${geoName}</div>
+              ${districtText ? `<div style="font-size:11px;opacity:0.8;margin-bottom:4px;">${districtText}</div>` : ''}
+              <div style="font-size:12px;">
+                ${activeIndicator ? `${activeIndicator.label}: <strong>${valueText}</strong>` : valueText}
+              </div>
+            </div>
+          `;
+
+          layer
+            .bindTooltip(tooltipHtml, {
+              permanent: false,
+              direction: 'top',
+              className: 'podes-map-tooltip'
+            })
+            .openTooltip();
+
+          layer.setStyle({
+            weight: 3,
+            color: '#0f172a',
+            dashArray: '',
+            fillOpacity: 0.92
+          });
+        },
+        mouseout: () => {
+          layer.closeTooltip();
+          layer.setStyle(getFeatureStyle(feature));
+        },
+        click: () => {
+          if (villageRow) {
+            setSelectedVillage(villageRow);
+          }
+        }
+      });
+    },
+    [geoNameField, villageByNormalizedName, activeIndicator, getFeatureStyle]
+  );
 
   if (loading) {
     return (
-      <Box display="flex" justifyContent="center" alignItems="center" minHeight={500}>
-        <CircularProgress />
-      </Box>
+      <Paper sx={{ p: 3 }}>
+        <Skeleton variant="text" width="35%" height={36} sx={{ mb: 1 }} />
+        <Skeleton variant="text" width="55%" height={20} sx={{ mb: 3 }} />
+        <Skeleton variant="rounded" height={520} />
+      </Paper>
     );
   }
 
   if (error) {
-    return (
-      <Alert severity="error" sx={{ m: 2 }}>
-        Error loading map data: {error}
-      </Alert>
-    );
+    return <Alert severity="error">{error}</Alert>;
   }
 
   return (
-    <Paper elevation={3} sx={{ p: 3, mb: 3 }}>
-      <Box sx={{ mb: 2 }}>
-        <Typography variant="h5" gutterBottom sx={{ fontWeight: 700 }}>
-          🗺️ Peta Geospasial Kota Batu
-        </Typography>
-        <Typography variant="body2" color="text.secondary" gutterBottom>
-          Visualisasi data PODES 2024 per desa/kelurahan - 
-          <strong style={{ color: '#1976d2', marginLeft: '4px' }}>
-            {selectedCategory === 'Semua' && selectedIndicator === 'Semua' 
-              ? 'Semua Kategori & Indikator' 
-              : `${selectedCategory} - ${indicatorsByCategory[selectedCategory]?.[selectedIndicator] || 'Pilih Indikator'}`
-            }
-          </strong>
-        </Typography>
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, fontStyle: 'italic' }}>
-          📍 Peta terfokus pada wilayah Kota Batu, Jawa Timur (24 desa/kelurahan)
-        </Typography>
-      </Box>
+    <Paper sx={{ p: { xs: 2, sm: 3 } }}>
+      {/* Concise helper subtitle (main heading is in page header) */}
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        Visualisasi choropleth {podesData.length} desa/kelurahan · Arahkan kursor untuk ringkasan cepat atau klik wilayah untuk membuka profil lengkap desa.
+      </Typography>
 
-      {/* Filter 2 Tingkat: Kategori dan Indikator */}
-      <Box sx={{ mb: 2, display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-        {/* Filter Kategori Utama */}
-        <FormControl size="small" sx={{ minWidth: 250, flex: 1 }}>
-          <Typography variant="caption" sx={{ mb: 0.5, fontWeight: 600, color: '#374151' }}>
+      {/* 2-Tier Map Controls */}
+      <Grid container spacing={2} sx={{ mb: 2.5 }}>
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <Typography variant="caption" sx={{ fontWeight: 700, color: BRAND_TOKENS.textPrimary, display: 'block', mb: 0.5 }}>
             Kategori Utama
           </Typography>
-          <Select
-            value={selectedCategory}
-            onChange={(e) => handleCategoryChange(e.target.value)}
-            displayEmpty
-          >
-            {categories.map((cat) => (
-              <MenuItem key={cat} value={cat}>{cat}</MenuItem>
-            ))}
-          </Select>
-        </FormControl>
+          <FormControl fullWidth size="small">
+            <Select value={selectedCategory} onChange={(e) => handleCategoryChange(e.target.value)}>
+              <MenuItem value={INDICATOR_ALL}>Tampilkan Batas Wilayah Saja</MenuItem>
+              {CATEGORIES.map((cat) => (
+                <MenuItem key={cat.id} value={cat.key}>
+                  {cat.key}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        </Grid>
 
-        {/* Filter Indikator Spesifik */}
-        <FormControl size="small" sx={{ minWidth: 250, flex: 1 }}>
-          <Typography variant="caption" sx={{ mb: 0.5, fontWeight: 600, color: '#374151' }}>
-            Indikator Spesifik
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <Typography variant="caption" sx={{ fontWeight: 700, color: BRAND_TOKENS.textPrimary, display: 'block', mb: 0.5 }}>
+            Indikator Peta ({categoryIndicators.length || 0} tersedia)
           </Typography>
-          <Select
-            value={selectedIndicator}
-            onChange={(e) => setSelectedIndicator(e.target.value)}
-            displayEmpty
-          >
-            {Object.entries(indicatorsByCategory[selectedCategory] || {}).map(([key, label]) => (
-              <MenuItem key={key} value={key}>{label}</MenuItem>
-            ))}
-          </Select>
-        </FormControl>
+          <FormControl fullWidth size="small" disabled={selectedCategory === INDICATOR_ALL}>
+            <Select
+              value={selectedIndicatorKey}
+              onChange={(e) => setSelectedIndicatorKey(e.target.value)}
+            >
+              {selectedCategory === INDICATOR_ALL ? (
+                <MenuItem value={INDICATOR_ALL}>Semua Batas Wilayah</MenuItem>
+              ) : (
+                categoryIndicators.map((ind) => (
+                  <MenuItem key={ind.key} value={ind.key}>
+                    {ind.label}
+                  </MenuItem>
+                ))
+              )}
+            </Select>
+          </FormControl>
+        </Grid>
+      </Grid>
+
+      {/* Dynamic Color Legend */}
+      <Box
+        sx={{
+          mb: 2,
+          px: 2,
+          py: 1.25,
+          borderRadius: 2,
+          bgcolor: BRAND_TOKENS.canvas,
+          border: `1px solid ${BRAND_TOKENS.border}`,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 1.5
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+          <LayersRounded sx={{ fontSize: 16, color: BRAND_TOKENS.textSecondary }} />
+          <Typography variant="caption" sx={{ fontWeight: 700, color: BRAND_TOKENS.textSecondary }}>
+            Legenda{activeIndicator ? ` · ${activeIndicator.label}` : ''}:
+          </Typography>
+        </Box>
+        <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap>
+          {legendItems.map((item) => (
+            <Box key={item.label} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+              <Box
+                sx={{
+                  width: 12,
+                  height: 12,
+                  borderRadius: '3px',
+                  bgcolor: item.color,
+                  border: '1px solid rgba(15, 23, 42, 0.15)',
+                  flexShrink: 0
+                }}
+              />
+              <Typography variant="caption" className="tabular-nums" sx={{ color: BRAND_TOKENS.textPrimary, fontWeight: 500 }}>
+                {item.label}
+              </Typography>
+            </Box>
+          ))}
+        </Stack>
       </Box>
 
-      {/* Peta */}
-      <Box sx={{ height: 600, width: '100%', borderRadius: 1, overflow: 'hidden' }}>
-        <MapContainer
-          center={[-7.8671, 112.5239]} // Koordinat pusat Kota Batu
-          zoom={12}
-          minZoom={10} // Minimum zoom - prevent zooming out too far
-          maxZoom={18} // Maximum zoom untuk detail
-          maxBounds={[
-            [-8.5, 111.5],  // Southwest corner (batas bawah Jawa Timur)
-            [-7.2, 113.5]   // Northeast corner (batas atas Jawa Timur)
-          ]}
-          maxBoundsViscosity={1.0} // Prevents map from being dragged outside bounds
-          style={{ height: '100%', width: '100%' }}
-          scrollWheelZoom={true}
-        >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-          
-          {geoData && (
-            <>
-              <GeoJSON
-                key={selectedIndicator} // Force re-render when indicator changes
-                data={geoData}
-                style={getFeatureStyle}
-                onEachFeature={onEachFeature}
+      {/* Map + Optional Selected Village Inspector */}
+      <Grid container spacing={2.5}>
+        <Grid size={{ xs: 12, lg: selectedVillage ? 8 : 12 }}>
+          <Box
+            sx={{
+              height: { xs: 440, md: 560 },
+              width: '100%',
+              borderRadius: 2.5,
+              overflow: 'hidden',
+              border: `1px solid ${BRAND_TOKENS.border}`
+            }}
+          >
+            <MapContainer
+              center={mapConfig.center}
+              zoom={mapConfig.zoom}
+              minZoom={mapConfig.minZoom}
+              maxZoom={mapConfig.maxZoom}
+              maxBounds={mapConfig.maxBounds}
+              maxBoundsViscosity={1.0}
+              style={{ height: '100%', width: '100%' }}
+              scrollWheelZoom
+            >
+              <TileLayer
+                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
-              <FitBounds geojson={geoData} />
-            </>
-          )}
-        </MapContainer>
-      </Box>
+              {geoData && (
+                <>
+                  <GeoJSON
+                    key={`${selectedCategory}-${selectedIndicatorKey}-${selectedVillage?.[FIELDS.id] || 'none'}`}
+                    data={geoData}
+                    style={getFeatureStyle}
+                    onEachFeature={onEachFeature}
+                  />
+                  <FitBounds geojson={geoData} />
+                </>
+              )}
+            </MapContainer>
+          </Box>
+        </Grid>
+
+        {selectedVillage && (
+          <Grid size={{ xs: 12, lg: 4 }}>
+            <Paper
+              sx={{
+                p: 2.5,
+                height: { lg: 560 },
+                display: 'flex',
+                flexDirection: 'column',
+                bgcolor: BRAND_TOKENS.canvas
+              }}
+            >
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1.5 }}>
+                <Box>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                    <LocationOnRounded sx={{ color: BRAND_TOKENS.primary, fontSize: 20 }} />
+                    <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                      {selectedVillage[FIELDS.village]}
+                    </Typography>
+                  </Box>
+                  <Typography variant="caption" color="text.secondary">
+                    Kecamatan {selectedVillage[FIELDS.district]} · Kode {selectedVillage[FIELDS.id]}
+                  </Typography>
+                </Box>
+                <IconButton
+                  size="small"
+                  aria-label="Tutup panel detail desa"
+                  onClick={() => setSelectedVillage(null)}
+                >
+                  <CloseRounded fontSize="small" />
+                </IconButton>
+              </Box>
+
+              {activeIndicator && (
+                <Box
+                  sx={{
+                    p: 1.5,
+                    mb: 2,
+                    borderRadius: 2,
+                    bgcolor: BRAND_TOKENS.primarySoft,
+                    border: `1px solid ${BRAND_TOKENS.primary}30`
+                  }}
+                >
+                  <Typography variant="caption" sx={{ color: BRAND_TOKENS.primary, fontWeight: 600 }}>
+                    {activeIndicator.label}
+                  </Typography>
+                  <Typography variant="h5" className="tabular-nums" sx={{ fontWeight: 800, color: BRAND_TOKENS.primary }}>
+                    {activeIndicator.type === 'quantitative'
+                      ? `${formatNumberID(selectedVillage[activeIndicator.dataKey])} ${activeIndicator.unit || ''}`.trim()
+                      : selectedVillage[activeIndicator.dataKey] ?? '-'}
+                  </Typography>
+                </Box>
+              )}
+
+              <Divider sx={{ mb: 1.5 }} />
+
+              <Typography variant="caption" sx={{ fontWeight: 700, color: BRAND_TOKENS.textSecondary, mb: 1 }}>
+                Indikator Kategori {selectedCategory === INDICATOR_ALL ? 'Utama' : selectedCategory}
+              </Typography>
+
+              <Stack spacing={1} sx={{ overflowY: 'auto', flex: 1, pr: 0.5 }} className="custom-scroll">
+                {(selectedCategory === INDICATOR_ALL
+                  ? getIndicatorsForCategory(CATEGORIES[0].key, { scope: 'map' })
+                  : categoryIndicators
+                ).map((ind) => {
+                  const val = selectedVillage[ind.dataKey];
+                  return (
+                    <Box
+                      key={ind.key}
+                      sx={{
+                        p: 1.25,
+                        borderRadius: 1.5,
+                        bgcolor: BRAND_TOKENS.surface,
+                        border: `1px solid ${BRAND_TOKENS.border}`,
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 1
+                      }}
+                    >
+                      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>
+                        {ind.label}
+                      </Typography>
+                      {ind.type === 'quantitative' ? (
+                        <Typography variant="caption" className="tabular-nums" sx={{ fontWeight: 700 }}>
+                          {formatNumberID(val)} {ind.unit || ''}
+                        </Typography>
+                      ) : (
+                        <Chip
+                          size="small"
+                          label={val ?? '-'}
+                          sx={{
+                            height: 22,
+                            fontSize: '0.7rem',
+                            fontWeight: 600,
+                            bgcolor: `${getSemanticCategoryColor(val, { polarity: ind.polarity })}16`,
+                            color: getSemanticCategoryColor(val, { polarity: ind.polarity })
+                          }}
+                        />
+                      )}
+                    </Box>
+                  );
+                })}
+              </Stack>
+            </Paper>
+          </Grid>
+        )}
+      </Grid>
     </Paper>
   );
-};
-
-export default GeospatialMap;
+}

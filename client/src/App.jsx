@@ -1,173 +1,151 @@
-import React, { useState } from 'react';
-import { ThemeProvider, createTheme } from '@mui/material/styles';
-import { CssBaseline, Box } from '@mui/material';
+import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
+import { ThemeProvider } from '@mui/material/styles';
+import { CssBaseline, Box, Container, Skeleton, Stack } from '@mui/material';
+import appTheme from './theme/theme';
+import ErrorBoundary from './components/ErrorBoundary';
+import AppHeader from './components/AppHeader';
 import Footer from './components/Footer';
 import Dashboard from './pages/Dashboard';
-import AnalysisPage from './pages/AnalysisPage';
-import ErrorBoundary from './components/ErrorBoundary';
+import { PAGES, VIEW_MODES, INDICATOR_ALL } from './constants';
+import { getCategoryKeys, getCategoryByKey, resolveIndicatorKey } from './config/catalog';
 
-// Enhanced MUI theme with modern color palette
-const theme = createTheme({
-  palette: {
-    mode: 'light',
-    primary: {
-      main: '#2563eb',
-      light: '#60a5fa',
-      dark: '#1d4ed8',
-      contrastText: '#ffffff'
-    },
-    secondary: {
-      main: '#7c3aed',
-      light: '#a78bfa',
-      dark: '#5b21b6',
-      contrastText: '#ffffff'
-    },
-    background: {
-      default: '#f8fafc',
-      paper: '#ffffff'
-    },
-    text: {
-      primary: '#1e293b',
-      secondary: '#64748b'
-    },
-    success: {
-      main: '#10b981',
-      light: '#34d399',
-      dark: '#059669'
-    },
-    warning: {
-      main: '#f59e0b',
-      light: '#fbbf24',
-      dark: '#d97706'
-    },
-    error: {
-      main: '#ef4444',
-      light: '#f87171',
-      dark: '#dc2626'
-    },
-    divider: '#e2e8f0'
-  },
-  typography: {
-    fontFamily: '"Inter", "Roboto", "Helvetica", "Arial", sans-serif',
-    h1: {
-      fontWeight: 700,
-      fontSize: '2.5rem',
-      lineHeight: 1.2
-    },
-    h2: {
-      fontWeight: 600,
-      fontSize: '2rem',
-      lineHeight: 1.3
-    },
-    h3: {
-      fontWeight: 600,
-      fontSize: '1.5rem',
-      lineHeight: 1.4
-    },
-    h4: {
-      fontWeight: 600,
-      fontSize: '1.25rem',
-      lineHeight: 1.4
-    },
-    h5: {
-      fontWeight: 500,
-      fontSize: '1.125rem',
-      lineHeight: 1.4
-    },
-    h6: {
-      fontWeight: 500,
-      fontSize: '1rem',
-      lineHeight: 1.5
-    },
-    body1: {
-      fontSize: '1rem',
-      lineHeight: 1.6
-    },
-    body2: {
-      fontSize: '0.875rem',
-      lineHeight: 1.6
-    }
-  },
-  shape: {
-    borderRadius: 12
-  },
-  shadows: [
-    'none',
-    '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
-    '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)',
-    '0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)',
-    '0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)',
-    '0 25px 50px -12px rgb(0 0 0 / 0.25)',
-    // Continue with original shadows for higher indices
-    ...Array(19).fill('0 25px 50px -12px rgb(0 0 0 / 0.25)')
-  ],
-  components: {
-    MuiCard: {
-      styleOverrides: {
-        root: {
-          borderRadius: 12,
-          border: '1px solid #e2e8f0'
-        }
-      }
-    },
-    MuiButton: {
-      styleOverrides: {
-        root: {
-          borderRadius: 8,
-          textTransform: 'none',
-          fontWeight: 500,
-          boxShadow: 'none',
-          '&:hover': {
-            boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)'
-          }
-        }
-      }
-    },
-    MuiTextField: {
-      styleOverrides: {
-        root: {
-          '& .MuiOutlinedInput-root': {
-            borderRadius: 8
-          }
-        }
-      }
-    },
-    MuiPaper: {
-      styleOverrides: {
-        root: {
-          borderRadius: 12,
-          border: '1px solid #e2e8f0'
-        }
-      }
-    }
-  }
-});
+const AnalysisPage = lazy(() => import('./pages/AnalysisPage'));
 
-function App() {
-  const [currentPage, setCurrentPage] = useState('dashboard');
+function parseRouteFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const rawPage = params.get('page');
+  const rawMode = params.get('mode');
+  const rawCategory = params.get('category');
+  const rawIndicator = params.get('indicator');
+  const rawKecamatan = params.get('kecamatan') || '';
+  const rawDesa = params.get('desa') || '';
 
-  const renderPage = () => {
-    switch (currentPage) {
-      case 'dashboard':
-        return <Dashboard setCurrentPage={setCurrentPage} />;
-      case 'analysis':
-        return <AnalysisPage setCurrentPage={setCurrentPage} />;
-      default:
-        return <Dashboard setCurrentPage={setCurrentPage} />;
+  const page = rawPage === PAGES.ANALYSIS || rawMode || rawCategory ? PAGES.ANALYSIS : PAGES.DASHBOARD;
+  const mode = rawMode === VIEW_MODES.PETA ? VIEW_MODES.PETA : VIEW_MODES.ANALISIS;
+  const defaultCategory = getCategoryKeys()[0];
+  const matchedCat = getCategoryByKey(rawCategory);
+  const category = matchedCat ? matchedCat.key : defaultCategory;
+  const indicator = rawIndicator && rawIndicator !== INDICATOR_ALL
+    ? resolveIndicatorKey(rawIndicator, category)
+    : INDICATOR_ALL;
+
+  return {
+    page,
+    mode,
+    initialFilters: {
+      category,
+      indicator,
+      kecamatan: rawKecamatan,
+      desa: rawDesa
     }
   };
+}
+
+function PageFallback() {
+  return (
+    <Container maxWidth="xl" sx={{ py: 5, maxWidth: '1360px !important' }}>
+      <Stack spacing={3}>
+        <Skeleton variant="rounded" height={56} width="45%" />
+        <Skeleton variant="rounded" height={120} />
+        <Skeleton variant="rounded" height={360} />
+      </Stack>
+    </Container>
+  );
+}
+
+export default function App() {
+  const [route, setRoute] = useState(() => parseRouteFromUrl());
+
+  useEffect(() => {
+    const onPopState = () => {
+      setRoute(parseRouteFromUrl());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigate = useCallback((next = {}) => {
+    setRoute((prev) => {
+      const targetPage = next.page ?? prev.page;
+      const targetMode = next.mode ?? (targetPage === PAGES.ANALYSIS ? prev.mode : VIEW_MODES.ANALISIS);
+      const nextFilters = {
+        ...prev.initialFilters,
+        ...(next.category ? { category: next.category, indicator: next.indicator || INDICATOR_ALL } : {}),
+        ...(next.indicator !== undefined ? { indicator: next.indicator } : {}),
+        ...(next.kecamatan !== undefined ? { kecamatan: next.kecamatan, desa: '' } : {}),
+        ...(next.desa !== undefined ? { desa: next.desa } : {})
+      };
+
+      const url = new URL(window.location.href);
+      if (targetPage === PAGES.DASHBOARD) {
+        url.search = '';
+      } else {
+        url.searchParams.set('page', PAGES.ANALYSIS);
+        url.searchParams.set('mode', targetMode);
+        if (nextFilters.category) url.searchParams.set('category', nextFilters.category);
+        if (nextFilters.indicator && nextFilters.indicator !== INDICATOR_ALL) {
+          url.searchParams.set('indicator', nextFilters.indicator);
+        } else {
+          url.searchParams.delete('indicator');
+        }
+        if (nextFilters.kecamatan) url.searchParams.set('kecamatan', nextFilters.kecamatan);
+        else url.searchParams.delete('kecamatan');
+        if (nextFilters.desa) url.searchParams.set('desa', nextFilters.desa);
+        else url.searchParams.delete('desa');
+      }
+
+      if (url.toString() !== window.location.href) {
+        window.history.pushState({}, '', url.toString());
+      }
+
+      if (targetPage !== prev.page) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      return {
+        page: targetPage,
+        mode: targetMode,
+        initialFilters: nextFilters
+      };
+    });
+  }, []);
 
   return (
     <ErrorBoundary>
-      <ThemeProvider theme={theme}>
+      <ThemeProvider theme={appTheme}>
         <CssBaseline />
-        <Box sx={{ minHeight: '100vh', backgroundColor: 'transparent', display: 'flex', flexDirection: 'column' }}>
-          <Box sx={{ flex: 1 }}>{renderPage()}</Box>
-          <Footer />
+        <a href="#main-content" className="skip-link">
+          Lewati ke konten utama
+        </a>
+        <Box
+          sx={{
+            minHeight: '100dvh',
+            display: 'flex',
+            flexDirection: 'column',
+            bgcolor: 'background.default'
+          }}
+        >
+          <AppHeader
+            currentPage={route.page}
+            currentMode={route.mode}
+            onNavigate={navigate}
+          />
+          <Box component="main" id="main-content" sx={{ flex: 1 }}>
+            {route.page === PAGES.DASHBOARD ? (
+              <Dashboard onNavigate={navigate} />
+            ) : (
+              <Suspense fallback={<PageFallback />}>
+                <AnalysisPage
+                  initialMode={route.mode}
+                  initialFilters={route.initialFilters}
+                  onNavigate={navigate}
+                />
+              </Suspense>
+            )}
+          </Box>
+          <Footer onNavigate={navigate} />
         </Box>
       </ThemeProvider>
     </ErrorBoundary>
   );
 }
-
-export default App;

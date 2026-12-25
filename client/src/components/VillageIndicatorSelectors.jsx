@@ -10,492 +10,280 @@ import {
   OutlinedInput,
   TextField,
   Alert,
-  Stack,
+  Grid,
   InputAdornment,
   Checkbox,
   ListItemText,
-  Divider,
-  IconButton
+  Divider
 } from '@mui/material';
 import {
-  Search,
-  LocationOn,
-  Analytics,
-  Warning,
-  Close
+  SearchRounded,
+  LocationOnRounded,
+  AnalyticsRounded,
+  CloseRounded
 } from '@mui/icons-material';
-import { getComparisonConfig } from '../config/categories.config';
+import { FIELDS, getIndicatorsForCategory } from '../config/catalog';
+import { COMPARISON_LIMITS } from '../constants';
+import { BRAND_TOKENS } from '../theme/theme';
 
-/**
- * VillageIndicatorSelectors - Multi-select components for villages and indicators
- * Supports search, validation, and limit enforcement (max 5 villages, max 5 indicators)
- */
-const VillageIndicatorSelectors = ({
+export default function VillageIndicatorSelectors({
   villages = [],
   selectedVillages = [],
   selectedIndicators = [],
-  currentCategory = 'pendidikan',
+  currentCategory,
   onVillagesChange,
   onIndicatorsChange,
-  maxVillages = 5,
-  maxIndicators = 5
-}) => {
-  const [villageSearchTerm, setVillageSearchTerm] = useState('');
-  const [indicatorSearchTerm, setIndicatorSearchTerm] = useState('');
+  maxVillages = COMPARISON_LIMITS.MAX_VILLAGES,
+  maxIndicators = COMPARISON_LIMITS.MAX_INDICATORS
+}) {
+  const [villageSearch, setVillageSearch] = useState('');
+  const [indicatorSearch, setIndicatorSearch] = useState('');
 
-  // Get available indicators for current category
-  const categoryConfig = getComparisonConfig(currentCategory);
-  const availableIndicators = categoryConfig?.indicators || [];
+  const idField = FIELDS.id;
+  const villageField = FIELDS.village;
+  const districtField = FIELDS.district;
 
-  // Base comparator for consistent sorting (Kecamatan ASC → Desa ASC)
-  const baseCmp = useCallback((a, b) => {
-    return a.nama_kecamatan.localeCompare(b.nama_kecamatan, 'id') ||
-           a.nama_desa.localeCompare(b.nama_desa, 'id');
-  }, []);
+  const availableIndicators = useMemo(
+    () => getIndicatorsForCategory(currentCategory, { scope: 'comparison' }),
+    [currentCategory]
+  );
 
-  // Sort villages with selected-first logic
-  const sortedVillages = useMemo(() => {
-    const selectedIds = new Set(selectedVillages.map(v => v.id_desa));
-    const copy = [...villages];
-    
-    copy.sort((a, b) => {
-      const aSel = selectedIds.has(a.id_desa);
-      const bSel = selectedIds.has(b.id_desa);
-      
-      // Selected-first priority
-      if (aSel !== bSel) return aSel ? -1 : 1;
-      
-      // Then sort by kecamatan → desa
-      return baseCmp(a, b);
-    });
-    
-    return copy;
-  }, [villages, selectedVillages, baseCmp]);
+  const selectedVillageIds = useMemo(
+    () => new Set(selectedVillages.map((v) => v[idField])),
+    [selectedVillages, idField]
+  );
 
-  // Filter villages based on search term with selected-first maintained
   const filteredVillages = useMemo(() => {
-    let filtered = villages;
-    
-    if (villageSearchTerm) {
-      const searchLower = villageSearchTerm.toLowerCase();
-      filtered = villages.filter((village) => {
-        const searchText = `${village.nama_desa} ${village.nama_kecamatan}`.toLowerCase();
-        return searchText.includes(searchLower);
-      });
-    }
-    
-    // Apply selected-first sorting to filtered results
-    const selectedIds = new Set(selectedVillages.map(v => v.id_desa));
-    filtered.sort((a, b) => {
-      const aSel = selectedIds.has(a.id_desa);
-      const bSel = selectedIds.has(b.id_desa);
-      
+    const query = villageSearch.trim().toLowerCase();
+    const list = query
+      ? villages.filter((v) =>
+          `${v[villageField]} ${v[districtField]}`.toLowerCase().includes(query)
+        )
+      : [...villages];
+
+    list.sort((a, b) => {
+      const aSel = selectedVillageIds.has(a[idField]);
+      const bSel = selectedVillageIds.has(b[idField]);
       if (aSel !== bSel) return aSel ? -1 : 1;
-      return baseCmp(a, b);
+      return (
+        String(a[districtField]).localeCompare(String(b[districtField]), 'id') ||
+        String(a[villageField]).localeCompare(String(b[villageField]), 'id')
+      );
     });
-    
-    return filtered;
-  }, [villages, villageSearchTerm, selectedVillages, baseCmp]);
+    return list;
+  }, [villages, villageSearch, selectedVillageIds, idField, villageField, districtField]);
 
-  // Filter indicators based on search term
   const filteredIndicators = useMemo(() => {
-    if (!indicatorSearchTerm) return availableIndicators;
-    return availableIndicators.filter((indicator) =>
-      indicator.label.toLowerCase().includes(indicatorSearchTerm.toLowerCase())
-    );
-  }, [availableIndicators, indicatorSearchTerm]);
+    const query = indicatorSearch.trim().toLowerCase();
+    if (!query) return availableIndicators;
+    return availableIndicators.filter((ind) => ind.label.toLowerCase().includes(query));
+  }, [availableIndicators, indicatorSearch]);
 
-  // Toggle village selection (for dropdown item clicks)
-  const toggleVillage = useCallback((village) => {
-    const exists = selectedVillages.find(v => v.id_desa === village.id_desa);
-    
-    if (exists) {
-      // Remove from selection
-      onVillagesChange(selectedVillages.filter(v => v.id_desa !== village.id_desa));
-    } else {
-      // Add to selection if under limit
-      if (selectedVillages.length >= maxVillages) return;
-      onVillagesChange([...selectedVillages, village]);
-    }
-  }, [selectedVillages, onVillagesChange, maxVillages]);
+  const toggleVillage = useCallback(
+    (village) => {
+      const exists = selectedVillageIds.has(village[idField]);
+      if (exists) {
+        onVillagesChange(selectedVillages.filter((v) => v[idField] !== village[idField]));
+      } else if (selectedVillages.length < maxVillages) {
+        onVillagesChange([...selectedVillages, village]);
+      }
+    },
+    [selectedVillageIds, selectedVillages, onVillagesChange, maxVillages, idField]
+  );
 
-  // Remove single village (for pill/chip delete button)
-  const removeVillage = useCallback((villageId) => {
-    onVillagesChange(selectedVillages.filter(v => v.id_desa !== villageId));
-  }, [selectedVillages, onVillagesChange]);
+  const toggleIndicator = useCallback(
+    (indicatorKey) => {
+      if (selectedIndicators.includes(indicatorKey)) {
+        onIndicatorsChange(selectedIndicators.filter((k) => k !== indicatorKey));
+      } else if (selectedIndicators.length < maxIndicators) {
+        onIndicatorsChange([...selectedIndicators, indicatorKey]);
+      }
+    },
+    [selectedIndicators, onIndicatorsChange, maxIndicators]
+  );
 
-  // Toggle indicator selection (for dropdown item clicks)
-  const toggleIndicator = useCallback((indicatorKey) => {
-    const exists = selectedIndicators.includes(indicatorKey);
-    
-    if (exists) {
-      // Remove from selection
-      onIndicatorsChange(selectedIndicators.filter(key => key !== indicatorKey));
-    } else {
-      // Add to selection if under limit
-      if (selectedIndicators.length >= maxIndicators) return;
-      onIndicatorsChange([...selectedIndicators, indicatorKey]);
-    }
-  }, [selectedIndicators, onIndicatorsChange, maxIndicators]);
-
-  // Remove single indicator (for pill/chip delete button)
-  const removeIndicator = useCallback((indicatorKey) => {
-    onIndicatorsChange(selectedIndicators.filter(key => key !== indicatorKey));
-  }, [selectedIndicators, onIndicatorsChange]);
-
-  const handleIndicatorDelete = (indicatorToDelete) => {
-    onIndicatorsChange(selectedIndicators.filter((indicator) => indicator !== indicatorToDelete));
-  };
-
-  const getVillageLabel = (village) => `${village.nama_desa} (${village.nama_kecamatan})`;
-  const getIndicatorLabel = (indicatorKey) => {
-    const indicator = availableIndicators.find(ind => ind.key === indicatorKey);
-    return indicator ? indicator.label : indicatorKey;
-  };
+  const getVillageLabel = (v) => `${v[villageField]} (${v[districtField]})`;
+  const getIndicatorLabel = (key) =>
+    availableIndicators.find((ind) => ind.key === key)?.label || key;
 
   return (
-    <Box sx={{ mb: 4 }}>
-
-      <Stack spacing={2.5}>
-        {/* Village Selection */}
-        <Box>
+    <Box sx={{ mb: 3 }}>
+      <Grid container spacing={2.5}>
+        {/* Village multi-select */}
+        <Grid size={{ xs: 12, md: 6 }}>
           <Typography
-            variant="subtitle1"
-            sx={{
-              fontWeight: 600,
-              mb: 1.5,
-              color: '#1e293b',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1
-            }}
+            variant="subtitle2"
+            sx={{ fontWeight: 700, mb: 1, display: 'flex', alignItems: 'center', gap: 0.75 }}
           >
-            <LocationOn sx={{ fontSize: 20, color: '#6366f1' }} />
-            Pilih Desa/Kelurahan
+            <LocationOnRounded sx={{ fontSize: 18, color: BRAND_TOKENS.primary }} />
+            Pilih Desa / Kelurahan (maks. {maxVillages})
           </Typography>
-          <FormControl fullWidth>
-            <InputLabel id="village-select-label">
-              Pilih desa untuk dibandingkan (maksimal {maxVillages})
-            </InputLabel>
+          <FormControl fullWidth size="small">
+            <InputLabel id="cmp-village-label">Pilih desa untuk dibandingkan</InputLabel>
             <Select
-              labelId="village-select-label"
+              labelId="cmp-village-label"
               multiple
               value={selectedVillages}
-              onChange={() => {}} // Controlled through individual item clicks
-              input={<OutlinedInput label={`Pilih desa untuk dibandingkan (maksimal ${maxVillages})`} />}
+              onChange={() => {}}
+              input={<OutlinedInput label="Pilih desa untuk dibandingkan" />}
               renderValue={(selected) => (
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                  {selected.map((village) => (
+                  {selected.map((v) => (
                     <Chip
-                      key={village.id_desa}
-                      label={getVillageLabel(village)}
+                      key={v[idField]}
                       size="small"
+                      label={getVillageLabel(v)}
                       color="primary"
                       variant="outlined"
-                      deleteIcon={
-                        <Close
-                          sx={{ fontSize: 16 }}
-                          aria-label={`Hapus ${village.nama_desa} (${village.nama_kecamatan})`}
-                        />
-                      }
+                      deleteIcon={<CloseRounded sx={{ fontSize: 15 }} />}
                       onDelete={(e) => {
-                        e.preventDefault();
                         e.stopPropagation();
-                        removeVillage(village.id_desa);
+                        onVillagesChange(selectedVillages.filter((x) => x[idField] !== v[idField]));
                       }}
-                      onMouseDown={(e) => {
-                        // Prevent triggering dropdown when clicking on chip area
-                        if (e.target.closest('.MuiChip-deleteIcon')) {
-                          e.preventDefault();
-                          e.stopPropagation();
-                        }
-                      }}
+                      onMouseDown={(e) => e.stopPropagation()}
                     />
                   ))}
                 </Box>
               )}
-              MenuProps={{
-                PaperProps: {
-                  style: {
-                    maxHeight: 400,
-                  },
-                },
-              }}
+              MenuProps={{ PaperProps: { sx: { maxHeight: 340 } } }}
             >
-              <MenuItem disabled>
+              <Box sx={{ p: 1.25, position: 'sticky', top: 0, bgcolor: 'background.paper', zIndex: 2 }}>
                 <TextField
-                  placeholder="Cari dan pilih desa..."
-                  variant="outlined"
                   size="small"
                   fullWidth
-                  value={villageSearchTerm}
-                  onChange={(e) => setVillageSearchTerm(e.target.value)}
+                  placeholder="Cari desa atau kecamatan..."
+                  value={villageSearch}
+                  onChange={(e) => setVillageSearch(e.target.value)}
+                  onKeyDown={(e) => e.stopPropagation()}
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
-                        <Search />
+                        <SearchRounded fontSize="small" />
                       </InputAdornment>
-                    ),
+                    )
                   }}
-                  onClick={(e) => e.stopPropagation()}
                 />
-              </MenuItem>
-              
-              {/* Render selected villages first */}
-              {(() => {
-                const selectedVillagesList = filteredVillages.filter(village => 
-                  selectedVillages.some(v => v.id_desa === village.id_desa)
-                );
-                const unselectedVillagesList = filteredVillages.filter(village => 
-                  !selectedVillages.some(v => v.id_desa === village.id_desa)
-                );
-                
-                // Build array of menu items instead of using Fragments
-                const menuItems = [];
-                
-                // Selected villages section
-                if (selectedVillagesList.length > 0) {
-                  menuItems.push(
-                    <MenuItem key="selected-header" disabled>
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          fontWeight: 600,
-                          color: 'primary.main',
-                          textTransform: 'uppercase',
-                          letterSpacing: 0.5
-                        }}
-                      >
-                        Dipilih
-                      </Typography>
-                    </MenuItem>
-                  );
-                  
-                  selectedVillagesList.forEach((village) => {
-                    menuItems.push(
-                      <MenuItem
-                        key={village.id_desa}
-                        onClick={() => toggleVillage(village)}
-                        role="option"
-                        aria-selected={true}
-                      >
-                        <Checkbox checked={true} />
-                        <ListItemText primary={getVillageLabel(village)} />
-                        <LocationOn sx={{ color: '#6366f1', ml: 1 }} />
-                      </MenuItem>
-                    );
-                  });
-                  
-                  if (unselectedVillagesList.length > 0) {
-                    menuItems.push(<Divider key="divider" />);
-                  }
-                }
-                
-                // Unselected villages section
-                unselectedVillagesList.forEach((village) => {
-                  const isDisabled = selectedVillages.length >= maxVillages;
-                  
-                  menuItems.push(
-                    <MenuItem
-                      key={village.id_desa}
-                      onClick={() => !isDisabled && toggleVillage(village)}
-                      disabled={isDisabled}
-                      role="option"
-                      aria-selected={false}
-                      sx={{
-                        opacity: isDisabled ? 0.5 : 1,
-                        '&:hover': {
-                          backgroundColor: isDisabled ? 'transparent' : 'rgba(99, 102, 241, 0.04)'
-                        }
-                      }}
-                    >
-                      <Checkbox checked={false} disabled={isDisabled} />
-                      <ListItemText 
-                        primary={getVillageLabel(village)}
-                        secondary={isDisabled ? 'Maksimal pilihan tercapai' : null}
-                      />
-                      <LocationOn sx={{ 
-                        color: isDisabled ? '#9ca3af' : '#6b7280', 
-                        ml: 1 
-                      }} />
-                    </MenuItem>
-                  );
-                });
-                
-                return menuItems;
-              })()}
-            </Select>
-          </FormControl>
-
-          {/* Village selection helper text */}
-          <Typography variant="caption" sx={{ color: '#6b7280', mt: 1, display: 'block' }}>
-            💡 Pilih minimal 1 desa untuk melihat perbandingan data.
-          </Typography>
-          
-          {/* Maximum limit notification with aria-live */}
-          {selectedVillages.length >= maxVillages && (
-            <Typography 
-              variant="caption" 
-              sx={{ color: '#ef4444', mt: 0.5, display: 'block' }}
-              aria-live="polite"
-            >
-              Maksimal {maxVillages} desa dipilih
-            </Typography>
-          )}
-        </Box>
-
-        {/* Indicator Selection */}
-        <Box>
-          <Typography
-            variant="subtitle1"
-            sx={{
-              fontWeight: 600,
-              mb: 1.5,
-              color: '#1e293b',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1
-            }}
-          >
-            <Analytics sx={{ fontSize: 20, color: '#6366f1' }} />
-            Pilih Indikator
-          </Typography>
-          <FormControl fullWidth>
-            <InputLabel id="indicator-select-label">
-              Pilih indikator untuk dibandingkan (minimal 2, maksimal {maxIndicators})
-            </InputLabel>
-            <Select
-              labelId="indicator-select-label"
-              multiple
-              value={selectedIndicators}
-              onChange={() => {}} // Controlled through individual item clicks
-              input={<OutlinedInput label={`Pilih indikator untuk dibandingkan (minimal 2, maksimal ${maxIndicators})`} />}
-              renderValue={(selected) => (
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                  {selected.map((indicatorKey) => (
-                    <Chip
-                      key={indicatorKey}
-                      label={getIndicatorLabel(indicatorKey)}
-                      size="small"
-                      color="secondary"
-                      variant="outlined"
-                      deleteIcon={
-                        <Close
-                          sx={{ fontSize: 16 }}
-                          aria-label={`Hapus ${getIndicatorLabel(indicatorKey)}`}
-                        />
-                      }
-                      onDelete={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        removeIndicator(indicatorKey);
-                      }}
-                      onMouseDown={(e) => {
-                        // Prevent triggering dropdown when clicking on chip area
-                        if (e.target.closest('.MuiChip-deleteIcon')) {
-                          e.preventDefault();
-                          e.stopPropagation();
-                        }
-                      }}
-                    />
-                  ))}
-                </Box>
-              )}
-              MenuProps={{
-                PaperProps: {
-                  style: {
-                    maxHeight: 300,
-                  },
-                },
-              }}
-            >
-              <MenuItem disabled>
-                <TextField
-                  placeholder="Pilih indikator..."
-                  variant="outlined"
-                  size="small"
-                  fullWidth
-                  value={indicatorSearchTerm}
-                  onChange={(e) => setIndicatorSearchTerm(e.target.value)}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <Search />
-                      </InputAdornment>
-                    ),
-                  }}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </MenuItem>
-              {filteredIndicators.map((indicator) => {
-                const isSelected = selectedIndicators.includes(indicator.key);
-                const isDisabled = !isSelected && selectedIndicators.length >= maxIndicators;
-                
+              </Box>
+              <Divider />
+              {filteredVillages.map((village) => {
+                const isSelected = selectedVillageIds.has(village[idField]);
+                const isDisabled = !isSelected && selectedVillages.length >= maxVillages;
                 return (
                   <MenuItem
-                    key={indicator.key}
-                    onClick={() => !isDisabled && toggleIndicator(indicator.key)}
+                    key={village[idField]}
                     disabled={isDisabled}
-                    role="option"
-                    aria-selected={isSelected}
-                    sx={{
-                      opacity: isDisabled ? 0.5 : 1,
-                      '&:hover': {
-                        backgroundColor: isDisabled ? 'transparent' : 'rgba(99, 102, 241, 0.04)'
-                      }
-                    }}
+                    onClick={() => !isDisabled && toggleVillage(village)}
                   >
-                    <Checkbox checked={isSelected} disabled={isDisabled} />
-                    <ListItemText 
-                      primary={indicator.label}
-                      secondary={isDisabled ? 'Maksimal pilihan tercapai' : null}
+                    <Checkbox size="small" checked={isSelected} disabled={isDisabled} />
+                    <ListItemText
+                      primary={village[villageField]}
+                      secondary={`Kec. ${village[districtField]}`}
                     />
-                    <Analytics sx={{ 
-                      color: isDisabled ? '#9ca3af' : (isSelected ? '#6366f1' : '#6b7280'), 
-                      ml: 1 
-                    }} />
                   </MenuItem>
                 );
               })}
             </Select>
           </FormControl>
-
-          {/* Indicator selection helper text */}
-          <Typography variant="caption" sx={{ color: '#6b7280', mt: 1, display: 'block' }}>
-            💡 Pilih minimal 2 indikator untuk melakukan perbandingan.
-          </Typography>
-          
-          {/* Maximum limit notification with aria-live */}
-          {selectedIndicators.length >= maxIndicators && (
-            <Typography 
-              variant="caption" 
-              sx={{ color: '#ef4444', mt: 0.5, display: 'block' }}
-              aria-live="polite"
-            >
-              Maksimal {maxIndicators} indikator dipilih
+          {selectedVillages.length >= maxVillages && (
+            <Typography variant="caption" color="error" sx={{ mt: 0.5, display: 'block' }} aria-live="polite">
+              Batas maksimal {maxVillages} desa tercapai.
             </Typography>
           )}
-        </Box>
+        </Grid>
 
-        {/* Validation Alerts */}
-        {selectedVillages.length === 0 && (
-          <Alert severity="info" icon={false}>
-            <Typography variant="body2">
-              Pilih minimal 1 desa untuk melihat perbandingan data.
+        {/* Indicator multi-select */}
+        <Grid size={{ xs: 12, md: 6 }}>
+          <Typography
+            variant="subtitle2"
+            sx={{ fontWeight: 700, mb: 1, display: 'flex', alignItems: 'center', gap: 0.75 }}
+          >
+            <AnalyticsRounded sx={{ fontSize: 18, color: BRAND_TOKENS.secondary }} />
+            Pilih Indikator (min. 2, maks. {maxIndicators})
+          </Typography>
+          <FormControl fullWidth size="small">
+            <InputLabel id="cmp-indicator-label">Pilih indikator untuk dibandingkan</InputLabel>
+            <Select
+              labelId="cmp-indicator-label"
+              multiple
+              value={selectedIndicators}
+              onChange={() => {}}
+              input={<OutlinedInput label="Pilih indikator untuk dibandingkan" />}
+              renderValue={(selected) => (
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                  {selected.map((key) => (
+                    <Chip
+                      key={key}
+                      size="small"
+                      label={getIndicatorLabel(key)}
+                      color="secondary"
+                      variant="outlined"
+                      deleteIcon={<CloseRounded sx={{ fontSize: 15 }} />}
+                      onDelete={(e) => {
+                        e.stopPropagation();
+                        onIndicatorsChange(selectedIndicators.filter((k) => k !== key));
+                      }}
+                      onMouseDown={(e) => e.stopPropagation()}
+                    />
+                  ))}
+                </Box>
+              )}
+              MenuProps={{ PaperProps: { sx: { maxHeight: 340 } } }}
+            >
+              <Box sx={{ p: 1.25, position: 'sticky', top: 0, bgcolor: 'background.paper', zIndex: 2 }}>
+                <TextField
+                  size="small"
+                  fullWidth
+                  placeholder="Cari indikator..."
+                  value={indicatorSearch}
+                  onChange={(e) => setIndicatorSearch(e.target.value)}
+                  onKeyDown={(e) => e.stopPropagation()}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <SearchRounded fontSize="small" />
+                      </InputAdornment>
+                    )
+                  }}
+                />
+              </Box>
+              <Divider />
+              {filteredIndicators.map((ind) => {
+                const isSelected = selectedIndicators.includes(ind.key);
+                const isDisabled = !isSelected && selectedIndicators.length >= maxIndicators;
+                return (
+                  <MenuItem
+                    key={ind.key}
+                    disabled={isDisabled}
+                    onClick={() => !isDisabled && toggleIndicator(ind.key)}
+                  >
+                    <Checkbox size="small" checked={isSelected} disabled={isDisabled} />
+                    <ListItemText
+                      primary={ind.label}
+                      secondary={ind.type === 'quantitative' ? 'Kuantitatif' : 'Kualitatif'}
+                    />
+                  </MenuItem>
+                );
+              })}
+            </Select>
+          </FormControl>
+          {selectedIndicators.length >= maxIndicators && (
+            <Typography variant="caption" color="error" sx={{ mt: 0.5, display: 'block' }} aria-live="polite">
+              Batas maksimal {maxIndicators} indikator tercapai.
             </Typography>
-          </Alert>
-        )}
+          )}
+        </Grid>
+      </Grid>
 
-        {selectedVillages.length > 0 && selectedIndicators.length < 2 && (
-          <Alert severity="warning" icon={<Warning />}>
-            <Typography variant="body2">
-              Pilih minimal 2 indikator untuk melakukan perbandingan.
-            </Typography>
-          </Alert>
-        )}
-      </Stack>
+      {selectedVillages.length === 0 && (
+        <Alert severity="info" sx={{ mt: 2 }}>
+          Pilih minimal 1 desa dan 2 indikator untuk membandingkan kinerja antar wilayah.
+        </Alert>
+      )}
+      {selectedVillages.length > 0 && selectedIndicators.length < 2 && (
+        <Alert severity="warning" sx={{ mt: 2 }}>
+          Tambahkan minimal {2 - selectedIndicators.length} indikator lagi agar perbandingan dapat ditampilkan.
+        </Alert>
+      )}
     </Box>
   );
-};
-
-export default VillageIndicatorSelectors;
+}

@@ -1,30 +1,75 @@
 import React from 'react';
-import { Box, Container, Typography } from '@mui/material';
+import { Box, Container, Typography, Link, Stack } from '@mui/material';
+import { REGION } from '../config/catalog';
+import { PAGES, VIEW_MODES } from '../constants';
+import { BRAND_TOKENS } from '../theme/theme';
 
-const Footer = () => {
+export default function Footer({ onNavigate }) {
   return (
-    <Box component="footer" sx={{
-      bgcolor: 'background.paper',
-      borderTop: '1px solid',
-      borderColor: 'divider',
-      py: 3
-    }}>
-      <Container maxWidth="xl" sx={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 2,
-        flexWrap: 'wrap'
-      }}>
-        <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.primary' }}>
-          Badan Pusat Statistik Kota Batu
-        </Typography>
-        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-          PODES 2024 • Data untuk Pembangunan Desa
-        </Typography>
+    <Box
+      component="footer"
+      sx={{
+        bgcolor: BRAND_TOKENS.surface,
+        borderTop: `1px solid ${BRAND_TOKENS.border}`,
+        py: 3.5,
+        mt: 'auto'
+      }}
+    >
+      <Container maxWidth="xl" sx={{ maxWidth: '1360px !important' }}>
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: { xs: 'column', sm: 'row' },
+            alignItems: { xs: 'flex-start', sm: 'center' },
+            justifyContent: 'space-between',
+            gap: 2
+          }}
+        >
+          <Box>
+            <Typography variant="body2" sx={{ fontWeight: 700, color: BRAND_TOKENS.textPrimary }}>
+              {REGION.source}
+            </Typography>
+            <Typography variant="caption" sx={{ color: BRAND_TOKENS.textSecondary }}>
+              Portal {REGION.subtitle} · {REGION.name}, {REGION.province}
+            </Typography>
+          </Box>
+
+          {onNavigate && (
+            <Stack direction="row" spacing={3} component="nav" aria-label="Navigasi footer">
+              <Link
+                component="button"
+                type="button"
+                variant="caption"
+                underline="hover"
+                onClick={() => onNavigate({ page: PAGES.DASHBOARD })}
+                sx={{ color: BRAND_TOKENS.textSecondary, fontWeight: 600 }}
+              >
+                Beranda
+              </Link>
+              <Link
+                component="button"
+                type="button"
+                variant="caption"
+                underline="hover"
+                onClick={() => onNavigate({ page: PAGES.ANALYSIS, mode: VIEW_MODES.ANALISIS })}
+                sx={{ color: BRAND_TOKENS.textSecondary, fontWeight: 600 }}
+              >
+                Analisis Data
+              </Link>
+              <Link
+                component="button"
+                type="button"
+                variant="caption"
+                underline="hover"
+                onClick={() => onNavigate({ page: PAGES.ANALYSIS, mode: VIEW_MODES.PETA })}
+                sx={{ color: BRAND_TOKENS.textSecondary, fontWeight: 600 }}
+              >
+                Peta Geospasial
+              </Link>
+            </Stack>
+          )}
+        </Box>
       </Container>
     </Box>
   );
-};
-
-export default Footer;
+}

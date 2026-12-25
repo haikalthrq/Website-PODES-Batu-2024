@@ -1,103 +1,148 @@
-/* Reset and base styles */
-* {
-  margin: 0;
-  padding: 0;
+:root {
+  --bg-canvas: #f6f8fa;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eef2f6;
+  --border-subtle: #dfe5ec;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --brand-primary: #0f4c81;
+  --brand-accent: #0d9488;
+  --scrollbar-thumb: #64748b;
+  --scrollbar-track: #e2e8f0;
+}
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: smooth;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+}
+
 body {
-  font-family: 'Roboto', 'Helvetica', 'Arial', sans-serif;
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  line-height: 1.6;
+  text-align: start;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #f5f5f5;
-  line-height: 1.6;
 }
 
-/* Remove default button styles */
-button {
-  border: none;
-  background: none;
-  cursor: pointer;
+h1,
+h2,
+h3,
+h4,
+th {
+  text-wrap: balance;
 }
 
-/* Scrollbar styling */
-::-webkit-scrollbar {
-  width: 8px;
+p {
+  text-wrap: pretty;
 }
 
-::-webkit-scrollbar-track {
-  background: #f1f1f1;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-::-webkit-scrollbar-thumb {
-  background: #888;
-  border-radius: 4px;
+/* Keyboard skip link */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 1rem;
+  z-index: 2000;
+  padding: 0.625rem 1rem;
+  border-radius: 8px;
+  background-color: var(--brand-primary);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.875rem;
+  text-decoration: none;
+  box-shadow: 0 8px 20px rgba(15, 76, 129, 0.25);
+  transition: top 160ms ease;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #555;
+.skip-link:focus-visible {
+  top: 1rem;
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
 }
 
-/* Animation utilities */
-.fade-in {
-  animation: fadeIn 0.5s ease-in;
+/* Scrollbar progressive fallback for browsers without scrollbar-color */
+@supports not (scrollbar-color: auto) {
+  html,
+  .custom-scroll {
+    scrollbar-width: auto;
+  }
+
+  html::-webkit-scrollbar,
+  .custom-scroll::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  html::-webkit-scrollbar-track,
+  .custom-scroll::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  html::-webkit-scrollbar-thumb,
+  .custom-scroll::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 6px;
+  }
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+.custom-scroll {
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
 }
 
-/* Custom classes for better spacing */
-.section-padding {
-  padding: 4rem 0;
+/* Deferred below-the-fold heavy sections (Modern Web Guidance) */
+.deferred-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
 }
 
-.container-max {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 1rem;
+@supports not (content-visibility: auto) {
+  .deferred-section {
+    contain: layout style paint;
+  }
 }
 
-/* Print styles */
+/* Subtle topographic dot texture for editorial surfaces */
+.civic-grid-bg {
+  background-image: radial-gradient(rgba(15, 76, 129, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Respect user motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @media print {
   body {
-    background: white !important;
+    background: #ffffff !important;
   }
-  
+
   .no-print {
     display: none !important;
-  }
-}
-
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: #1a1a1a;
-  cursor: pointer;
-  transition: border-color 0.25s;
-}
-button:hover {
-  border-color: #646cff;
-}
-button:focus,
-button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    color: #213547;
-    background-color: #ffffff;
-  }
-  a:hover {
-    color: #747bff;
-  }
-  button {
-    background-color: #f9f9f9;
   }
 }

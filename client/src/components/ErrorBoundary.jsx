@@ -1,95 +1,97 @@
 import React from 'react';
-import {
-  Box,
-  Typography,
-  Button,
-  Paper,
-  Container
-} from '@mui/material';
-import {
-  ErrorOutline,
-  Refresh
-} from '@mui/icons-material';
+import { Box, Typography, Button, Paper, Container, Stack } from '@mui/material';
+import { ErrorOutlineRounded, RefreshRounded, HomeRounded } from '@mui/icons-material';
+import { BRAND_TOKENS } from '../theme/theme';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, error: null, errorInfo: null };
+    this.state = { hasError: false, error: null };
   }
 
   static getDerivedStateFromError(error) {
-    return { hasError: true };
+    return { hasError: true, error };
   }
 
   componentDidCatch(error, errorInfo) {
-    this.setState({
-      error: error,
-      errorInfo: errorInfo
-    });
-    
-    // Log error to console in development
-    if (process.env.NODE_ENV === 'development') {
+    if (import.meta.env.DEV) {
       console.error('ErrorBoundary caught an error:', error, errorInfo);
     }
   }
 
   handleReload = () => {
-    this.setState({ hasError: false, error: null, errorInfo: null });
+    this.setState({ hasError: false, error: null });
     window.location.reload();
+  };
+
+  handleGoHome = () => {
+    this.setState({ hasError: false, error: null });
+    window.location.href = '/';
   };
 
   render() {
     if (this.state.hasError) {
       return (
-        <Container maxWidth="md" sx={{ py: 8 }}>
-          <Paper 
-            elevation={3} 
-            sx={{ 
-              p: 4, 
+        <Container maxWidth="sm" sx={{ py: 10 }}>
+          <Paper
+            sx={{
+              p: { xs: 3, sm: 5 },
               textAlign: 'center',
-              background: 'linear-gradient(135deg, #ff6b6b 0%, #ee5a52 100%)',
-              color: 'white'
+              borderColor: BRAND_TOKENS.border
             }}
           >
-            <ErrorOutline sx={{ fontSize: 64, mb: 2 }} />
-            <Typography variant="h4" gutterBottom sx={{ fontWeight: 'bold' }}>
-              Oops! Terjadi Kesalahan
-            </Typography>
-            <Typography variant="h6" sx={{ mb: 3, opacity: 0.9 }}>
-              Aplikasi mengalami masalah tak terduga
-            </Typography>
-            
-            <Box sx={{ 
-              backgroundColor: 'rgba(255,255,255,0.1)', 
-              borderRadius: 2, 
-              p: 2, 
-              mb: 3,
-              textAlign: 'left'
-            }}>
-              <Typography variant="body2" sx={{ fontFamily: 'monospace' }}>
-                {this.state.error && this.state.error.toString()}
-              </Typography>
-            </Box>
-            
-            <Button
-              variant="contained"
-              size="large"
-              startIcon={<Refresh />}
-              onClick={this.handleReload}
+            <Box
               sx={{
-                backgroundColor: 'white',
-                color: '#ff6b6b',
-                '&:hover': {
-                  backgroundColor: '#f5f5f5',
-                }
+                width: 56,
+                height: 56,
+                borderRadius: 3,
+                bgcolor: '#fef2f2',
+                color: '#dc2626',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                mb: 2.5
               }}
             >
-              Muat Ulang Halaman
-            </Button>
-            
-            <Typography variant="body2" sx={{ mt: 3, opacity: 0.8 }}>
-              Jika masalah berlanjut, silakan hubungi administrator sistem
+              <ErrorOutlineRounded sx={{ fontSize: 32 }} />
+            </Box>
+
+            <Typography variant="h4" gutterBottom sx={{ fontWeight: 700 }}>
+              Terjadi kesalahan saat menampilkan halaman
             </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 3, mx: 'auto', maxWidth: '42ch' }}>
+              Aplikasi mengalami kendala tak terduga. Muat ulang halaman atau kembali ke beranda untuk melanjutkan.
+            </Typography>
+
+            {this.state.error && (
+              <Box
+                sx={{
+                  bgcolor: BRAND_TOKENS.subtle,
+                  border: `1px solid ${BRAND_TOKENS.border}`,
+                  borderRadius: 2,
+                  p: 1.5,
+                  mb: 3,
+                  textAlign: 'left',
+                  overflowX: 'auto'
+                }}
+              >
+                <Typography
+                  variant="caption"
+                  sx={{ fontFamily: '"JetBrains Mono", monospace', color: BRAND_TOKENS.textSecondary }}
+                >
+                  {String(this.state.error)}
+                </Typography>
+              </Box>
+            )}
+
+            <Stack direction="row" spacing={1.5} justifyContent="center">
+              <Button variant="contained" startIcon={<RefreshRounded />} onClick={this.handleReload}>
+                Muat Ulang
+              </Button>
+              <Button variant="outlined" startIcon={<HomeRounded />} onClick={this.handleGoHome}>
+                Beranda
+              </Button>
+            </Stack>
           </Paper>
         </Container>
       );

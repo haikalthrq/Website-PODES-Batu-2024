@@ -1,0 +1,422 @@
+{
+  "region": {
+    "name": "Kota Batu",
+    "province": "Jawa Timur",
+    "year": 2024,
+    "source": "Badan Pusat Statistik Kota Batu",
+    "subtitle": "Potensi Desa (PODES) 2024",
+    "map": {
+      "center": [-7.8671, 112.5239],
+      "zoom": 12,
+      "minZoom": 10,
+      "maxZoom": 18,
+      "maxBounds": [
+        [-8.5, 111.5],
+        [-7.2, 113.5]
+      ],
+      "geoJsonUrl": "/kelurahan.geojson",
+      "geoNameField": "nm_kelurahan"
+    }
+  },
+  "fields": {
+    "id": "id_desa",
+    "village": "nama_desa",
+    "district": "nama_kecamatan"
+  },
+  "categories": [
+    {
+      "id": "pendidikan",
+      "key": "Pendidikan",
+      "shortLabel": "Pendidikan",
+      "description": "Ketersediaan dan sebaran satuan pendidikan mulai jenjang TK, SD, SMP, hingga SMA per desa/kelurahan.",
+      "iconName": "School",
+      "accent": "#0f4c81",
+      "indicators": [
+        {
+          "key": "tk",
+          "dataKey": "jumlah_tk",
+          "label": "Jumlah TK",
+          "type": "quantitative",
+          "unit": "unit",
+          "polarity": "positive",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "sd",
+          "dataKey": "jumlah_sd",
+          "label": "Jumlah SD",
+          "type": "quantitative",
+          "unit": "unit",
+          "polarity": "positive",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "smp",
+          "dataKey": "jumlah_smp",
+          "label": "Jumlah SMP",
+          "type": "quantitative",
+          "unit": "unit",
+          "polarity": "positive",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "sma",
+          "dataKey": "jumlah_sma",
+          "label": "Jumlah SMA",
+          "type": "quantitative",
+          "unit": "unit",
+          "polarity": "positive",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        }
+      ]
+    },
+    {
+      "id": "kesehatan",
+      "key": "Kesehatan",
+      "shortLabel": "Kesehatan",
+      "description": "Akses layanan kesehatan dasar dan rujukan meliputi Rumah Sakit, Puskesmas, dan layanan rawat inap.",
+      "iconName": "LocalHospital",
+      "accent": "#0d9488",
+      "indicators": [
+        {
+          "key": "rs",
+          "dataKey": "jumlah_rs",
+          "label": "Jumlah Rumah Sakit",
+          "type": "quantitative",
+          "unit": "unit",
+          "polarity": "positive",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "puskesmas",
+          "dataKey": "jumlah_puskesmas",
+          "label": "Jumlah Puskesmas",
+          "type": "quantitative",
+          "unit": "unit",
+          "polarity": "positive",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "puskesmas_inap",
+          "dataKey": "jumlah_puskesmas_inap",
+          "label": "Puskesmas Rawat Inap",
+          "type": "quantitative",
+          "unit": "unit",
+          "polarity": "positive",
+          "inAnalysis": false,
+          "inComparison": false,
+          "inTable": true,
+          "inMap": true
+        }
+      ]
+    },
+    {
+      "id": "infrastruktur",
+      "key": "Infrastruktur & Konektivitas",
+      "shortLabel": "Infrastruktur",
+      "description": "Kualitas konektivitas telekomunikasi, menara BTS, jaringan internet, serta penerangan jalan umum.",
+      "iconName": "Router",
+      "accent": "#2563eb",
+      "indicators": [
+        {
+          "key": "jumlah_bts",
+          "dataKey": "jumlah_bts",
+          "label": "Jumlah Menara BTS",
+          "type": "quantitative",
+          "unit": "menara",
+          "polarity": "positive",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "kualitas_sinyal_seluler",
+          "dataKey": "kekuatan_sinyal",
+          "label": "Kualitas Sinyal Seluler",
+          "type": "qualitative",
+          "polarity": "positive",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "jenis_akses_internet",
+          "dataKey": "jenis_sinyal_internet",
+          "label": "Jenis Sinyal Internet",
+          "type": "qualitative",
+          "polarity": "positive",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "penerangan_jalan_tenaga_surya",
+          "dataKey": "status_penerangan_jalan_surya",
+          "label": "Penerangan Jalan Tenaga Surya",
+          "type": "qualitative",
+          "polarity": "positive",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "penerangan_jalan_utama",
+          "dataKey": "status_penerangan_jalan_utama",
+          "label": "Penerangan Jalan Utama",
+          "type": "qualitative",
+          "polarity": "positive",
+          "displayLabels": {
+            "Ada, sebagian besar": "Sebagian Besar",
+            "Ada, sebagian kecil": "Sebagian Kecil"
+          },
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        }
+      ]
+    },
+    {
+      "id": "lingkungan",
+      "key": "Lingkungan & Kebencanaan",
+      "shortLabel": "Lingkungan",
+      "description": "Mitigasi bencana, sistem peringatan dini, pengelolaan sampah, partisipasi warga, dan risiko lingkungan.",
+      "iconName": "Forest",
+      "accent": "#059669",
+      "indicators": [
+        {
+          "key": "sistem_peringatan_dini",
+          "dataKey": "status_peringatan_dini",
+          "label": "Sistem Peringatan Dini",
+          "type": "qualitative",
+          "polarity": "positive",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "alat_keselamatan",
+          "dataKey": "status_alat_keselamatan",
+          "label": "Alat Keselamatan",
+          "type": "qualitative",
+          "polarity": "positive",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": false,
+          "inMap": true
+        },
+        {
+          "key": "rambu_keselamatan",
+          "dataKey": "status_rambu_evakuasi",
+          "label": "Rambu Evakuasi",
+          "type": "qualitative",
+          "polarity": "positive",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": false,
+          "inMap": true
+        },
+        {
+          "key": "tempat_pembuangan_sampah",
+          "dataKey": "status_tps",
+          "label": "Tempat Penampungan Sampah (TPS)",
+          "type": "qualitative",
+          "polarity": "positive",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "tempat_pengelolaan_sampah_3r",
+          "dataKey": "status_tps3r",
+          "label": "TPS 3R (Reduce, Reuse, Recycle)",
+          "type": "qualitative",
+          "polarity": "positive",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "pemilahan_sampah",
+          "dataKey": "status_dilakukan_pemilahan_sampah",
+          "label": "Status Pemilahan Sampah",
+          "type": "qualitative",
+          "polarity": "positive",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": false,
+          "inMap": true
+        },
+        {
+          "key": "kebiasaan_pemilahan_sampah",
+          "dataKey": "kebiasaan_pemilahan_sampah",
+          "label": "Kebiasaan Pemilahan Sampah",
+          "type": "qualitative",
+          "polarity": "positive",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": false,
+          "inMap": true
+        },
+        {
+          "key": "partisipasi_warga_pengolahan_sampah",
+          "dataKey": "warga_terlibat_olah_sampah",
+          "label": "Partisipasi Warga Pengolahan Sampah",
+          "type": "qualitative",
+          "polarity": "positive",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": false,
+          "inMap": true
+        },
+        {
+          "key": "kebiasaan_bakar_lahan",
+          "dataKey": "kebiasaan_bakar_lahan",
+          "label": "Kebiasaan Bakar Lahan",
+          "type": "qualitative",
+          "polarity": "negative",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": false,
+          "inMap": true
+        },
+        {
+          "key": "pencemaran_air_pabrik",
+          "dataKey": "sumber_pencemaran_air_dari_pabrik",
+          "label": "Pencemaran Air dari Pabrik",
+          "type": "qualitative",
+          "polarity": "negative",
+          "inAnalysis": true,
+          "inComparison": true,
+          "inTable": false,
+          "inMap": true
+        },
+        {
+          "key": "kejadian_banjir",
+          "dataKey": "kejadian_banjir",
+          "label": "Kejadian Banjir",
+          "type": "qualitative",
+          "polarity": "negative",
+          "inAnalysis": false,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "kejadian_tanah_longsor",
+          "dataKey": "kejadian_tanah_longsor",
+          "label": "Kejadian Tanah Longsor",
+          "type": "qualitative",
+          "polarity": "negative",
+          "inAnalysis": false,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "kejadian_gempa",
+          "dataKey": "kejadian_gempa",
+          "label": "Kejadian Gempa",
+          "type": "qualitative",
+          "polarity": "negative",
+          "inAnalysis": false,
+          "inComparison": true,
+          "inTable": true,
+          "inMap": true
+        },
+        {
+          "key": "partisipasi_simulasi_bencana",
+          "dataKey": "partisipasi_simulasi_bencana",
+          "label": "Partisipasi Simulasi Bencana",
+          "type": "qualitative",
+          "polarity": "positive",
+          "inAnalysis": false,
+          "inComparison": false,
+          "inTable": false,
+          "inMap": true
+        },
+        {
+          "key": "partisipasi_gladi_siaga_bencana",
+          "dataKey": "partisipasi_gladi_siaga_bencana",
+          "label": "Partisipasi Gladi Siaga Bencana",
+          "type": "qualitative",
+          "polarity": "positive",
+          "inAnalysis": false,
+          "inComparison": false,
+          "inTable": false,
+          "inMap": true
+        },
+        {
+          "key": "status_buang_sampah_dibakar",
+          "dataKey": "status_buang_sampah_dibakar",
+          "label": "Sampah Dibakar",
+          "type": "qualitative",
+          "polarity": "negative",
+          "inAnalysis": false,
+          "inComparison": false,
+          "inTable": false,
+          "inMap": true
+        },
+        {
+          "key": "komunitas_lingkungan",
+          "dataKey": "komunitas_lingkungan",
+          "label": "Komunitas Lingkungan",
+          "type": "qualitative",
+          "polarity": "positive",
+          "inAnalysis": false,
+          "inComparison": false,
+          "inTable": false,
+          "inMap": true
+        },
+        {
+          "key": "permukiman_bantaran_sungai",
+          "dataKey": "permukiman_bantaran_sungai",
+          "label": "Permukiman Bantaran Sungai",
+          "type": "qualitative",
+          "polarity": "negative",
+          "inAnalysis": false,
+          "inComparison": false,
+          "inTable": false,
+          "inMap": true
+        },
+        {
+          "key": "keluarga_kayu_bakar",
+          "dataKey": "jumlah_keluarga_pengguna_kayu_bakar",
+          "label": "Keluarga Pengguna Kayu Bakar",
+          "type": "quantitative",
+          "unit": "keluarga",
+          "polarity": "negative",
+          "inAnalysis": false,
+          "inComparison": false,
+          "inTable": false,
+          "inMap": true
+        }
+      ]
+    }
+  ]
+}
