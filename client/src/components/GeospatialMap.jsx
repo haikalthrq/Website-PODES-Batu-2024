@@ -39,10 +39,9 @@ import {
 } from '../utils/indicatorAnalytics';
 import {
   SEMANTIC_COLORS,
-  SEQUENTIAL_NEGATIVE,
-  SEQUENTIAL_POSITIVE,
   getSemanticCategoryColor,
-  getSequentialColor
+  getSequentialColor,
+  getSequentialColorsForBreaks
 } from '../theme/chartPalette';
 import { BRAND_TOKENS } from '../theme/theme';
 
@@ -54,7 +53,7 @@ function FitBounds({ geojson }) {
       const layer = L.geoJSON(geojson);
       const bounds = layer.getBounds();
       if (bounds.isValid()) {
-        map.fitBounds(bounds, { padding: [24, 24], maxZoom: 13 });
+        map.fitBounds(bounds, { padding: [20, 20], maxZoom: 14 });
       }
     }
   }, [geojson, map]);
@@ -62,20 +61,41 @@ function FitBounds({ geojson }) {
   return null;
 }
 
+const MAP_CONFIG = REGION.map || {};
+const BASEMAPS = MAP_CONFIG.basemaps || [];
+const GEO_NAME_FIELD = MAP_CONFIG.geoNameField || 'nm_kelurahan';
+
 export default function GeospatialMap({ podesData: externalData }) {
+  const mapConfig = MAP_CONFIG;
+  const basemaps = BASEMAPS;
+  const geoNameField = GEO_NAME_FIELD;
+
   const [geoData, setGeoData] = useState(null);
   const [internalData, setInternalData] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(CATEGORIES[0]?.key || INDICATOR_ALL);
   const [selectedIndicatorKey, setSelectedIndicatorKey] = useState(
     getIndicatorsForCategory(CATEGORIES[0]?.key, { scope: 'map' })[0]?.key || INDICATOR_ALL
   );
+  const [selectedBasemapId, setSelectedBasemapId] = useState(
+    mapConfig?.defaultBasemap || basemaps[0]?.id || 'topo'
+  );
   const [selectedVillage, setSelectedVillage] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const podesData = externalData && externalData.length > 0 ? externalData : internalData;
-  const mapConfig = REGION.map;
-  const geoNameField = mapConfig?.geoNameField || 'nm_kelurahan';
+
+  const activeBasemap = useMemo(() => {
+    return (
+      basemaps.find((b) => b.id === selectedBasemapId) ||
+      basemaps[0] || {
+        id: 'topo',
+        label: 'Peta Topografi (Esri)',
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+        attribution: 'Tiles &copy; Esri'
+      }
+    );
+  }, [basemaps, selectedBasemapId]);
 
   useEffect(() => {
     let active = true;
@@ -147,17 +167,16 @@ export default function GeospatialMap({ podesData: externalData }) {
       return [{ label: 'Batas wilayah administratif', color: '#94a3b8' }];
     }
     if (activeIndicator.type === 'quantitative') {
-      const palette = activeIndicator.polarity === 'negative' ? SEQUENTIAL_NEGATIVE : SEQUENTIAL_POSITIVE;
+      const breakColors = getSequentialColorsForBreaks(numericBreaks.length, activeIndicator.polarity);
       return [
         { label: `0 ${activeIndicator.unit || ''}`.trim(), color: SEMANTIC_COLORS.empty },
         ...numericBreaks.map((brk, idx) => ({
           label: `${brk.label} ${activeIndicator.unit || ''}`.trim(),
-          color: palette[Math.min(idx, palette.length - 1)]
+          color: breakColors[Math.min(idx, breakColors.length - 1)]
         }))
       ];
     }
 
-    // Qualitative legend: collect unique values from actual data
     const counts = new Map();
     for (const row of podesData) {
       const val = row[activeIndicator.dataKey] ?? 'Tidak Diketahui';
@@ -193,17 +212,18 @@ export default function GeospatialMap({ podesData: externalData }) {
       const isSelected =
         selectedVillage &&
         normalizeName(selectedVillage[FIELDS.village]) === normalizeName(geoName);
+      const isSatellite = selectedBasemapId === 'satellite';
 
       return {
         fillColor: getFillColor(villageRow),
-        weight: isSelected ? 3 : 1.75,
-        opacity: 1,
-        color: isSelected ? BRAND_TOKENS.textPrimary : '#ffffff',
-        dashArray: isSelected ? '' : '2',
+        weight: isSelected ? 3 : 1.6,
+        opacity: 0.95,
+        color: isSelected ? BRAND_TOKENS.bpsOrange : isSatellite ? '#ffffff' : '#334155',
+        dashArray: isSelected ? '' : '',
         fillOpacity: isSelected ? 0.92 : 0.78
       };
     },
-    [geoNameField, villageByNormalizedName, selectedVillage, getFillColor]
+    [geoNameField, villageByNormalizedName, selectedVillage, selectedBasemapId, getFillColor]
   );
 
   const onEachFeature = useCallback(
@@ -242,8 +262,7 @@ export default function GeospatialMap({ podesData: externalData }) {
 
           layer.setStyle({
             weight: 3,
-            color: '#0f172a',
-            dashArray: '',
+            color: BRAND_TOKENS.bpsNavy,
             fillOpacity: 0.92
           });
         },
@@ -277,14 +296,13 @@ export default function GeospatialMap({ podesData: externalData }) {
 
   return (
     <Paper sx={{ p: { xs: 2, sm: 3 } }}>
-      {/* Concise helper subtitle (main heading is in page header) */}
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         Visualisasi choropleth {podesData.length} desa/kelurahan · Arahkan kursor untuk ringkasan cepat atau klik wilayah untuk membuka profil lengkap desa.
       </Typography>
 
-      {/* 2-Tier Map Controls */}
+      {/* Map Controls: Category, Indicator, and Basemap */}
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
-        <Grid size={{ xs: 12, sm: 6 }}>
+        <Grid size={{ xs: 12, sm: 4 }}>
           <Typography variant="caption" sx={{ fontWeight: 700, color: BRAND_TOKENS.textPrimary, display: 'block', mb: 0.5 }}>
             Kategori Utama
           </Typography>
@@ -300,7 +318,7 @@ export default function GeospatialMap({ podesData: externalData }) {
           </FormControl>
         </Grid>
 
-        <Grid size={{ xs: 12, sm: 6 }}>
+        <Grid size={{ xs: 12, sm: 5 }}>
           <Typography variant="caption" sx={{ fontWeight: 700, color: BRAND_TOKENS.textPrimary, display: 'block', mb: 0.5 }}>
             Indikator Peta ({categoryIndicators.length || 0} tersedia)
           </Typography>
@@ -318,6 +336,24 @@ export default function GeospatialMap({ podesData: externalData }) {
                   </MenuItem>
                 ))
               )}
+            </Select>
+          </FormControl>
+        </Grid>
+
+        <Grid size={{ xs: 12, sm: 3 }}>
+          <Typography variant="caption" sx={{ fontWeight: 700, color: BRAND_TOKENS.textPrimary, display: 'block', mb: 0.5 }}>
+            Tampilan Peta Dasar
+          </Typography>
+          <FormControl fullWidth size="small">
+            <Select
+              value={selectedBasemapId}
+              onChange={(e) => setSelectedBasemapId(e.target.value)}
+            >
+              {basemaps.map((bm) => (
+                <MenuItem key={bm.id} value={bm.id}>
+                  {bm.label}
+                </MenuItem>
+              ))}
             </Select>
           </FormControl>
         </Grid>
@@ -340,7 +376,7 @@ export default function GeospatialMap({ podesData: externalData }) {
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-          <LayersRounded sx={{ fontSize: 16, color: BRAND_TOKENS.textSecondary }} />
+          <LayersRounded sx={{ fontSize: 16, color: BRAND_TOKENS.bpsBlue }} />
           <Typography variant="caption" sx={{ fontWeight: 700, color: BRAND_TOKENS.textSecondary }}>
             Legenda{activeIndicator ? ` · ${activeIndicator.label}` : ''}:
           </Typography>
@@ -350,15 +386,15 @@ export default function GeospatialMap({ podesData: externalData }) {
             <Box key={item.label} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
               <Box
                 sx={{
-                  width: 12,
-                  height: 12,
+                  width: 13,
+                  height: 13,
                   borderRadius: '3px',
                   bgcolor: item.color,
-                  border: '1px solid rgba(15, 23, 42, 0.15)',
+                  border: '1px solid rgba(15, 23, 42, 0.25)',
                   flexShrink: 0
                 }}
               />
-              <Typography variant="caption" className="tabular-nums" sx={{ color: BRAND_TOKENS.textPrimary, fontWeight: 500 }}>
+              <Typography variant="caption" className="tabular-nums" sx={{ color: BRAND_TOKENS.textPrimary, fontWeight: 600 }}>
                 {item.label}
               </Typography>
             </Box>
@@ -381,6 +417,7 @@ export default function GeospatialMap({ podesData: externalData }) {
             <MapContainer
               center={mapConfig.center}
               zoom={mapConfig.zoom}
+              zoomSnap={0.25}
               minZoom={mapConfig.minZoom}
               maxZoom={mapConfig.maxZoom}
               maxBounds={mapConfig.maxBounds}
@@ -389,13 +426,23 @@ export default function GeospatialMap({ podesData: externalData }) {
               scrollWheelZoom
             >
               <TileLayer
-                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                key={activeBasemap.id}
+                attribution={activeBasemap.attribution}
+                url={activeBasemap.url}
+                {...(activeBasemap.subdomains ? { subdomains: activeBasemap.subdomains } : {})}
               />
+              {activeBasemap.overlayUrl && (
+                <TileLayer
+                  key={`${activeBasemap.id}-overlay`}
+                  url={activeBasemap.overlayUrl}
+                  pane="overlayPane"
+                  opacity={0.9}
+                />
+              )}
               {geoData && (
                 <>
                   <GeoJSON
-                    key={`${selectedCategory}-${selectedIndicatorKey}-${selectedVillage?.[FIELDS.id] || 'none'}`}
+                    key={`${selectedCategory}-${selectedIndicatorKey}-${selectedBasemapId}-${selectedVillage?.[FIELDS.id] || 'none'}`}
                     data={geoData}
                     style={getFeatureStyle}
                     onEachFeature={onEachFeature}
@@ -415,14 +462,15 @@ export default function GeospatialMap({ podesData: externalData }) {
                 height: { lg: 560 },
                 display: 'flex',
                 flexDirection: 'column',
-                bgcolor: BRAND_TOKENS.canvas
+                bgcolor: BRAND_TOKENS.canvas,
+                borderTop: `3px solid ${BRAND_TOKENS.bpsBlue}`
               }}
             >
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1.5 }}>
                 <Box>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                    <LocationOnRounded sx={{ color: BRAND_TOKENS.primary, fontSize: 20 }} />
-                    <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                    <LocationOnRounded sx={{ color: BRAND_TOKENS.bpsBlue, fontSize: 20 }} />
+                    <Typography variant="h5" sx={{ fontWeight: 700, color: BRAND_TOKENS.bpsNavy }}>
                       {selectedVillage[FIELDS.village]}
                     </Typography>
                   </Box>
@@ -446,13 +494,13 @@ export default function GeospatialMap({ podesData: externalData }) {
                     mb: 2,
                     borderRadius: 2,
                     bgcolor: BRAND_TOKENS.primarySoft,
-                    border: `1px solid ${BRAND_TOKENS.primary}30`
+                    border: `1px solid ${BRAND_TOKENS.bpsBlue}30`
                   }}
                 >
-                  <Typography variant="caption" sx={{ color: BRAND_TOKENS.primary, fontWeight: 600 }}>
+                  <Typography variant="caption" sx={{ color: BRAND_TOKENS.bpsBlue, fontWeight: 600 }}>
                     {activeIndicator.label}
                   </Typography>
-                  <Typography variant="h5" className="tabular-nums" sx={{ fontWeight: 800, color: BRAND_TOKENS.primary }}>
+                  <Typography variant="h5" className="tabular-nums" sx={{ fontWeight: 800, color: BRAND_TOKENS.bpsNavy }}>
                     {activeIndicator.type === 'quantitative'
                       ? `${formatNumberID(selectedVillage[activeIndicator.dataKey])} ${activeIndicator.unit || ''}`.trim()
                       : selectedVillage[activeIndicator.dataKey] ?? '-'}

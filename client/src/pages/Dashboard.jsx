@@ -22,7 +22,8 @@ import {
   SignalCellularAltRounded,
   SchoolRounded,
   LocalHospitalRounded,
-  CellTowerRounded
+  CellTowerRounded,
+  VerifiedRounded
 } from '@mui/icons-material';
 import {
   BarChart,
@@ -32,7 +33,6 @@ import {
   Tooltip,
   CartesianGrid
 } from 'recharts';
-import ResponsiveChartBox from '../components/charts/ResponsiveChartBox';
 import { podesService } from '../services/api';
 import { REGION } from '../config/catalog';
 import { PAGES, VIEW_MODES } from '../constants';
@@ -43,6 +43,7 @@ import {
   formatPercentID
 } from '../utils/indicatorAnalytics';
 import CategoryIcon from '../components/CategoryIcon';
+import ResponsiveChartBox from '../components/charts/ResponsiveChartBox';
 
 function DistrictTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
@@ -54,10 +55,10 @@ function DistrictTooltip({ active, payload, label }) {
         border: `1px solid ${BRAND_TOKENS.border}`,
         borderRadius: 2,
         p: 1.5,
-        boxShadow: '0 8px 20px rgba(15, 76, 129, 0.12)'
+        boxShadow: '0 8px 20px rgba(0, 43, 106, 0.14)'
       }}
     >
-      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
+      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5, color: BRAND_TOKENS.bpsNavy }}>
         Kecamatan {label}
       </Typography>
       <Typography variant="caption" display="block" color="text.secondary" className="tabular-nums">
@@ -77,6 +78,8 @@ export default function Dashboard({ onNavigate }) {
   const [villages, setVillages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const inst = REGION.institution || {};
 
   const loadOverview = useCallback(async (force = false) => {
     try {
@@ -104,28 +107,28 @@ export default function Dashboard({ onNavigate }) {
         value: formatNumberID(overview.totalEducation),
         sub: 'TK, SD, SMP & SMA',
         icon: SchoolRounded,
-        color: BRAND_TOKENS.primary
+        color: BRAND_TOKENS.bpsBlue
       },
       {
         label: 'Fasilitas Kesehatan',
         value: formatNumberID(overview.totalHealth),
         sub: 'Rumah Sakit & Puskesmas',
         icon: LocalHospitalRounded,
-        color: BRAND_TOKENS.secondary
+        color: BRAND_TOKENS.bpsSky
       },
       {
         label: 'Menara BTS',
         value: formatNumberID(overview.totalBts),
         sub: 'Infrastruktur telekomunikasi',
         icon: CellTowerRounded,
-        color: '#2563eb'
+        color: BRAND_TOKENS.bpsOrange
       },
       {
         label: 'Sinyal Sangat Kuat',
         value: formatPercentID(overview.strongSignalPct, 0),
         sub: `dari ${overview.totalVillages || '-'} desa/kelurahan`,
         icon: SignalCellularAltRounded,
-        color: '#059669'
+        color: BRAND_TOKENS.bpsGreen
       }
     ],
     [overview]
@@ -133,15 +136,15 @@ export default function Dashboard({ onNavigate }) {
 
   return (
     <Box>
-      {/* Hero Section — Clean Civic Editorial with subtle dot-grid texture */}
+      {/* Official BPS Institutional Hero Section */}
       <Box
         component="section"
-        className="civic-grid-bg"
+        className="bps-hero-pattern"
         sx={{
-          bgcolor: BRAND_TOKENS.surface,
-          borderBottom: `1px solid ${BRAND_TOKENS.border}`,
+          color: '#ffffff',
           pt: { xs: 5, md: 7 },
-          pb: { xs: 6, md: 8 }
+          pb: { xs: 6, md: 8 },
+          position: 'relative'
         }}
       >
         <Container maxWidth="xl" sx={{ maxWidth: '1360px !important' }}>
@@ -160,36 +163,39 @@ export default function Dashboard({ onNavigate }) {
           )}
 
           <Grid container spacing={{ xs: 4, lg: 6 }} alignItems="center">
-            {/* Left narrative column */}
+            {/* Left Institutional Narrative */}
             <Grid size={{ xs: 12, lg: 7 }}>
               <Stack spacing={2.5} alignItems="flex-start">
                 <Chip
-                  label={`${REGION.source.toUpperCase()} · ${REGION.year}`}
+                  icon={<VerifiedRounded sx={{ fontSize: 16, color: '#84cc4e !important' }} />}
+                  label={`${(inst.shortCode || REGION.source).toUpperCase()} · PENDATAAN PODES ${REGION.year}`}
                   size="small"
                   sx={{
-                    bgcolor: BRAND_TOKENS.primarySoft,
-                    color: BRAND_TOKENS.primary,
+                    bgcolor: 'rgba(255, 255, 255, 0.12)',
+                    color: '#e0f2fe',
+                    border: '1px solid rgba(255, 255, 255, 0.24)',
                     fontWeight: 700,
                     letterSpacing: '0.04em',
-                    fontSize: '0.7rem',
-                    px: 0.5
+                    fontSize: '0.72rem',
+                    px: 0.75
                   }}
                 />
 
-                <Typography variant="h1" sx={{ color: BRAND_TOKENS.textPrimary, maxWidth: '18ch' }}>
-                  Potensi Desa {REGION.name} dalam Satu Portal Analitik
+                <Typography variant="h1" sx={{ color: '#ffffff', maxWidth: '18ch' }}>
+                  Portal Potensi Desa {REGION.name} {REGION.year}
                 </Typography>
 
                 <Typography
                   variant="body1"
                   sx={{
-                    color: BRAND_TOKENS.textSecondary,
+                    color: 'rgba(226, 232, 240, 0.92)',
                     maxWidth: '58ch',
                     fontSize: { xs: '0.975rem', md: '1.05rem' }
                   }}
                 >
-                  Eksplorasi data resmi {REGION.subtitle} mencakup kondisi pendidikan, kesehatan,
-                  konektivitas, dan mitigasi kebencanaan di seluruh desa dan kelurahan {REGION.name}, {REGION.province}.
+                  Disajikan oleh <strong>{REGION.source}</strong> untuk memudahkan analisis kondisi pendidikan,
+                  kesehatan, infrastruktur konektivitas, dan mitigasi kebencanaan di seluruh desa dan kelurahan{' '}
+                  {REGION.name}, {REGION.province}.
                 </Typography>
 
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ pt: 1, width: { xs: '100%', sm: 'auto' } }}>
@@ -199,7 +205,15 @@ export default function Dashboard({ onNavigate }) {
                     startIcon={<InsightsRounded />}
                     endIcon={<ArrowForwardRounded />}
                     onClick={() => onNavigate({ page: PAGES.ANALYSIS, mode: VIEW_MODES.ANALISIS })}
-                    sx={{ px: 3, py: 1.35 }}
+                    sx={{
+                      px: 3,
+                      py: 1.35,
+                      bgcolor: '#cf6f0a',
+                      color: '#ffffff',
+                      '&:hover': {
+                        bgcolor: '#b45f07'
+                      }
+                    }}
                   >
                     Mulai Analisis Data
                   </Button>
@@ -211,13 +225,12 @@ export default function Dashboard({ onNavigate }) {
                     sx={{
                       px: 3,
                       py: 1.35,
-                      borderColor: BRAND_TOKENS.border,
-                      color: BRAND_TOKENS.textPrimary,
-                      bgcolor: BRAND_TOKENS.surface,
+                      borderColor: 'rgba(255, 255, 255, 0.45)',
+                      color: '#ffffff',
+                      bgcolor: 'rgba(255, 255, 255, 0.08)',
                       '&:hover': {
-                        borderColor: BRAND_TOKENS.primary,
-                        bgcolor: BRAND_TOKENS.primarySoft,
-                        color: BRAND_TOKENS.primary
+                        borderColor: '#ffffff',
+                        bgcolor: 'rgba(255, 255, 255, 0.16)'
                       }
                     }}
                   >
@@ -228,31 +241,31 @@ export default function Dashboard({ onNavigate }) {
                 {/* Live Coverage Strip */}
                 <Stack
                   direction="row"
-                  divider={<Divider orientation="vertical" flexItem />}
+                  divider={<Divider orientation="vertical" flexItem sx={{ borderColor: 'rgba(255, 255, 255, 0.22)' }} />}
                   spacing={{ xs: 2.5, sm: 4 }}
                   sx={{ pt: 2 }}
                 >
                   <Box>
-                    <Typography variant="h4" className="tabular-nums" sx={{ fontWeight: 800, color: BRAND_TOKENS.primary }}>
-                      {loading ? <Skeleton width={40} /> : overview.totalVillages}
+                    <Typography variant="h4" className="tabular-nums" sx={{ fontWeight: 800, color: '#ffffff' }}>
+                      {loading ? <Skeleton width={40} sx={{ bgcolor: 'rgba(255,255,255,0.2)' }} /> : overview.totalVillages}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>
+                    <Typography variant="caption" sx={{ color: '#bfdbfe', fontWeight: 500 }}>
                       Desa / Kelurahan
                     </Typography>
                   </Box>
                   <Box>
-                    <Typography variant="h4" className="tabular-nums" sx={{ fontWeight: 800, color: BRAND_TOKENS.primary }}>
-                      {loading ? <Skeleton width={32} /> : overview.totalDistricts}
+                    <Typography variant="h4" className="tabular-nums" sx={{ fontWeight: 800, color: '#84cc4e' }}>
+                      {loading ? <Skeleton width={32} sx={{ bgcolor: 'rgba(255,255,255,0.2)' }} /> : overview.totalDistricts}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>
+                    <Typography variant="caption" sx={{ color: '#bfdbfe', fontWeight: 500 }}>
                       Kecamatan
                     </Typography>
                   </Box>
                   <Box>
-                    <Typography variant="h4" className="tabular-nums" sx={{ fontWeight: 800, color: BRAND_TOKENS.secondary }}>
+                    <Typography variant="h4" className="tabular-nums" sx={{ fontWeight: 800, color: '#fbbf24' }}>
                       {overview.totalMapIndicators}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>
+                    <Typography variant="caption" sx={{ color: '#bfdbfe', fontWeight: 500 }}>
                       Indikator Terpetakan
                     </Typography>
                   </Box>
@@ -260,19 +273,20 @@ export default function Dashboard({ onNavigate }) {
               </Stack>
             </Grid>
 
-            {/* Right Live Regional Snapshot Panel */}
+            {/* Right Elevated Live Regional Snapshot Card */}
             <Grid size={{ xs: 12, lg: 5 }}>
               <Card
                 sx={{
                   overflow: 'hidden',
-                  borderTop: `3px solid ${BRAND_TOKENS.primary}`,
-                  boxShadow: '0 12px 32px rgba(15, 76, 129, 0.08)'
+                  border: 'none',
+                  boxShadow: '0 20px 44px rgba(0, 20, 56, 0.35)'
                 }}
               >
+                <Box className="bps-tri-bar" aria-hidden="true" />
                 <CardContent sx={{ p: { xs: 2.5, sm: 3 } }}>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2.5 }}>
                     <Box>
-                      <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 700, color: BRAND_TOKENS.bpsNavy }}>
                         Ringkasan Langsung {REGION.name}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
@@ -280,9 +294,13 @@ export default function Dashboard({ onNavigate }) {
                       </Typography>
                     </Box>
                     <Chip
-                      label="Data Aktual"
+                      label="Data Resmi"
                       size="small"
-                      sx={{ bgcolor: BRAND_TOKENS.secondarySoft, color: BRAND_TOKENS.secondary, fontWeight: 600 }}
+                      sx={{
+                        bgcolor: BRAND_TOKENS.secondarySoft,
+                        color: '#3f7a16',
+                        fontWeight: 700
+                      }}
                     />
                   </Box>
 
@@ -297,6 +315,7 @@ export default function Dashboard({ onNavigate }) {
                               borderRadius: 2,
                               bgcolor: BRAND_TOKENS.canvas,
                               border: `1px solid ${BRAND_TOKENS.border}`,
+                              borderLeft: `3px solid ${stat.color}`,
                               height: '100%'
                             }}
                           >
@@ -306,7 +325,7 @@ export default function Dashboard({ onNavigate }) {
                                 {stat.label}
                               </Typography>
                             </Box>
-                            <Typography variant="h4" className="tabular-nums" sx={{ fontWeight: 800, lineHeight: 1.15 }}>
+                            <Typography variant="h4" className="tabular-nums" sx={{ fontWeight: 800, lineHeight: 1.15, color: BRAND_TOKENS.textPrimary }}>
                               {loading ? <Skeleton width={56} /> : stat.value}
                             </Typography>
                             <Typography variant="caption" sx={{ color: BRAND_TOKENS.textMuted, display: 'block', mt: 0.25 }}>
@@ -318,9 +337,22 @@ export default function Dashboard({ onNavigate }) {
                     })}
                   </Grid>
 
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: BRAND_TOKENS.textSecondary, display: 'block', mb: 1 }}>
-                    Sebaran Satuan Pendidikan & Menara BTS per Kecamatan
-                  </Typography>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1, flexWrap: 'wrap', gap: 1 }}>
+                    <Typography variant="caption" sx={{ fontWeight: 700, color: BRAND_TOKENS.textSecondary }}>
+                      Sebaran Sekolah & Menara BTS per Kecamatan
+                    </Typography>
+                    <Stack direction="row" spacing={1.5}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <Box sx={{ width: 9, height: 9, borderRadius: '2px', bgcolor: BRAND_TOKENS.bpsBlue }} />
+                        <Typography variant="caption" color="text.secondary">Sekolah</Typography>
+                      </Box>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <Box sx={{ width: 9, height: 9, borderRadius: '2px', bgcolor: BRAND_TOKENS.bpsGreen }} />
+                        <Typography variant="caption" color="text.secondary">BTS</Typography>
+                      </Box>
+                    </Stack>
+                  </Box>
+
                   <Box sx={{ width: '100%', minWidth: 0 }}>
                     {loading ? (
                       <Skeleton variant="rounded" height={175} />
@@ -349,8 +381,8 @@ export default function Dashboard({ onNavigate }) {
                               tickLine={false}
                             />
                             <Tooltip content={<DistrictTooltip />} />
-                            <Bar dataKey="educationTotal" name="Sekolah" fill={BRAND_TOKENS.primary} radius={[4, 4, 0, 0]} maxBarSize={26} />
-                            <Bar dataKey="btsTotal" name="Menara BTS" fill={BRAND_TOKENS.secondary} radius={[4, 4, 0, 0]} maxBarSize={26} />
+                            <Bar dataKey="educationTotal" name="Sekolah" fill={BRAND_TOKENS.bpsBlue} radius={[4, 4, 0, 0]} maxBarSize={26} />
+                            <Bar dataKey="btsTotal" name="Menara BTS" fill={BRAND_TOKENS.bpsGreen} radius={[4, 4, 0, 0]} maxBarSize={26} />
                           </BarChart>
                         )}
                       </ResponsiveChartBox>
@@ -363,17 +395,17 @@ export default function Dashboard({ onNavigate }) {
         </Container>
       </Box>
 
-      {/* Domain Categories Section — 2x2 Editorial Grid with aligned bottom actions */}
+      {/* Domain Categories Section */}
       <Container maxWidth="xl" component="section" sx={{ py: { xs: 6, md: 8 }, maxWidth: '1360px !important' }}>
         <Box sx={{ mb: 4, maxWidth: '64ch' }}>
-          <Typography variant="overline" sx={{ color: BRAND_TOKENS.primary, fontWeight: 700, letterSpacing: '0.08em' }}>
-            DOMAIN INDIKATOR
+          <Typography variant="overline" sx={{ color: BRAND_TOKENS.bpsBlue, fontWeight: 700, letterSpacing: '0.08em' }}>
+            DOMAIN INDIKATOR PODES {REGION.year}
           </Typography>
-          <Typography variant="h2" sx={{ mt: 0.5, mb: 1 }}>
+          <Typography variant="h2" sx={{ mt: 0.5, mb: 1, color: BRAND_TOKENS.bpsNavy }}>
             Empat Fokus Analisis Potensi Desa
           </Typography>
           <Typography variant="body1" color="text.secondary">
-            Pilih kategori di bawah untuk langsung membuka ringkasan visualisasi, perbandingan antar desa, dan tabel data lengkap.
+            Pilih kategori untuk langsung membuka ringkasan visualisasi, perbandingan antar desa, dan tabel data lengkap.
           </Typography>
         </Box>
 
@@ -385,10 +417,10 @@ export default function Dashboard({ onNavigate }) {
                   height: '100%',
                   display: 'flex',
                   flexDirection: 'column',
+                  borderTop: `3px solid ${cat.accent}`,
                   transition: 'border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease',
                   '&:hover': {
-                    borderColor: cat.accent,
-                    boxShadow: '0 10px 24px rgba(15, 76, 129, 0.08)',
+                    boxShadow: '0 10px 24px rgba(0, 43, 106, 0.1)',
                     transform: 'translateY(-2px)'
                   }
                 }}
@@ -400,7 +432,7 @@ export default function Dashboard({ onNavigate }) {
                         width: 44,
                         height: 44,
                         borderRadius: 2.5,
-                        bgcolor: `${cat.accent}14`,
+                        bgcolor: `${cat.accent}18`,
                         color: cat.accent,
                         display: 'flex',
                         alignItems: 'center',
@@ -416,7 +448,7 @@ export default function Dashboard({ onNavigate }) {
                     />
                   </Box>
 
-                  <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
+                  <Typography variant="h4" sx={{ fontWeight: 700, mb: 1, color: BRAND_TOKENS.bpsNavy }}>
                     {cat.key}
                   </Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, flex: 1 }}>
@@ -471,7 +503,7 @@ export default function Dashboard({ onNavigate }) {
         </Grid>
       </Container>
 
-      {/* District Coverage Band — Dynamically derived from data */}
+      {/* District Coverage Band */}
       <Box
         component="section"
         className="deferred-section"
@@ -493,10 +525,10 @@ export default function Dashboard({ onNavigate }) {
             }}
           >
             <Box>
-              <Typography variant="overline" sx={{ color: BRAND_TOKENS.secondary, fontWeight: 700, letterSpacing: '0.08em' }}>
-                CAKUPAN WILAYAH
+              <Typography variant="overline" sx={{ color: BRAND_TOKENS.bpsGreen, fontWeight: 700, letterSpacing: '0.08em' }}>
+                CAKUPAN WILAYAH ADMINISTRATIF
               </Typography>
-              <Typography variant="h2" sx={{ mt: 0.5 }}>
+              <Typography variant="h2" sx={{ mt: 0.5, color: BRAND_TOKENS.bpsNavy }}>
                 Profil Ringkas per Kecamatan
               </Typography>
             </Box>
@@ -531,8 +563,8 @@ export default function Dashboard({ onNavigate }) {
                       <>
                         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <LocationCityRounded sx={{ fontSize: 20, color: BRAND_TOKENS.primary }} />
-                            <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                            <LocationCityRounded sx={{ fontSize: 20, color: BRAND_TOKENS.bpsBlue }} />
+                            <Typography variant="h5" sx={{ fontWeight: 700, color: BRAND_TOKENS.bpsNavy }}>
                               Kec. {dist.name}
                             </Typography>
                           </Box>
