@@ -28,8 +28,9 @@ Website-PODES-Batu-2024/
 │   ├── health.js
 │   └── villages/                 # index.js, compare.js, metadata.js
 ├── client/                       # Frontend React 19 + Vite 7 + MUI v7 + Recharts + Leaflet
-│   ├── public/                   # bps-logo.svg, kelurahan.geojson
+│   ├── public/                   # kelurahan.geojson
 │   └── src/
+│       ├── assets/               # bps-logo.svg (content-hashed oleh Vite)
 │       ├── config/catalog.js     # Adaptor katalog klien dari @shared/podesCatalog.json
 │       ├── theme/                # Tema resmi BPS Kota Batu (MUI v7) & palet semantik sadar-polaritas
 │       ├── services/api.js       # Klien Axios dengan cache in-memory & deduplikasi request

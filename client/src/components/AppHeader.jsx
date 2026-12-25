@@ -26,6 +26,7 @@ import {
 import { REGION } from '../config/catalog';
 import { PAGES, VIEW_MODES } from '../constants';
 import { BRAND_TOKENS } from '../theme/theme';
+import bpsLogo from '../assets/bps-logo.svg';
 
 const NAV_ITEMS = [
   { id: 'home', label: 'Beranda', page: PAGES.DASHBOARD, mode: null, icon: HomeRounded },
@@ -123,7 +124,7 @@ export default function AppHeader({
             >
               <Box
                 component="img"
-                src="/bps-logo.svg"
+                src={bpsLogo}
                 alt="Logo Resmi Badan Pusat Statistik"
                 sx={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
               />
@@ -275,7 +276,7 @@ export default function AppHeader({
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <Box
                 component="img"
-                src="/bps-logo.svg"
+                src={bpsLogo}
                 alt="Logo BPS"
                 sx={{ width: 28, height: 24, objectFit: 'contain' }}
               />

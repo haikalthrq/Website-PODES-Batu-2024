@@ -71,20 +71,33 @@ const clientDistDir = path.resolve(__dirname, '../client/dist');
 const hasClientBuild = IS_PROD && fs.existsSync(path.join(clientDistDir, 'index.html'));
 
 if (hasClientBuild) {
+  // Long-term immutable cache ONLY for Vite content-hashed /assets/* files
+  app.use(
+    '/assets',
+    express.static(path.join(clientDistDir, 'assets'), {
+      maxAge: '1y',
+      immutable: true
+    })
+  );
+
+  // Unhashed public files & HTML revalidate via ETag so deploys take effect immediately
   app.use(
     express.static(clientDistDir, {
-      maxAge: '1y',
-      immutable: true,
+      etag: true,
+      lastModified: true,
       setHeaders: (res, filePath) => {
-        if (filePath.endsWith('.html') || filePath.endsWith('.geojson')) {
-          res.setHeader('Cache-Control', 'public, max-age=300');
+        if (filePath.endsWith('.html')) {
+          res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+        } else {
+          res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
         }
       }
     })
   );
 
   app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api')) return next();
+    if (req.path.startsWith('/api') || req.path.startsWith('/assets/')) return next();
+    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
     return res.sendFile(path.join(clientDistDir, 'index.html'));
   });
 } else {

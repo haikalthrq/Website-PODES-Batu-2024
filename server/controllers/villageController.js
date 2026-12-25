@@ -7,7 +7,7 @@ const {
 const getAllVillages = (req, res) => {
   try {
     const payload = queryVillages(req.podesData, req.query);
-    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+    res.set('Cache-Control', 'public, max-age=0, must-revalidate');
     return res.json(payload);
   } catch (error) {
     console.error('Error in getAllVillages:', error);
@@ -23,7 +23,7 @@ const compareVillages = (req, res) => {
   try {
     const result = queryComparison(req.podesData, req.query.ids);
     if (result.status === 200) {
-      res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+      res.set('Cache-Control', 'public, max-age=0, must-revalidate');
     }
     return res.status(result.status).json(result.body);
   } catch (error) {
@@ -39,7 +39,7 @@ const compareVillages = (req, res) => {
 const getMetadata = (req, res) => {
   try {
     const payload = buildMetadata(req.podesData);
-    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+    res.set('Cache-Control', 'public, max-age=0, must-revalidate');
     return res.json(payload);
   } catch (error) {
     console.error('Error in getMetadata:', error);

@@ -10,6 +10,7 @@ import {
 import { REGION } from '../config/catalog';
 import { PAGES, VIEW_MODES } from '../constants';
 import { BRAND_TOKENS } from '../theme/theme';
+import bpsLogo from '../assets/bps-logo.svg';
 
 export default function Footer({ onNavigate }) {
   const inst = REGION.institution || {};
@@ -46,7 +47,7 @@ export default function Footer({ onNavigate }) {
               >
                 <Box
                   component="img"
-                  src="/bps-logo.svg"
+                  src={bpsLogo}
                   alt="Logo Resmi Badan Pusat Statistik"
                   sx={{ width: '100%', height: '100%', objectFit: 'contain' }}
                 />
