@@ -2,6 +2,7 @@
   "name": "website-podes-batu-2024",
   "version": "2.2.0",
   "private": true,
+  "license": "MIT",
   "description": "Dashboard Web Interaktif Potensi Desa (PODES) 2024 Kota Batu",
   "scripts": {
     "install:all": "npm --prefix server install && npm --prefix client install",

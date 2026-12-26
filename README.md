@@ -107,3 +107,8 @@ NODE_ENV=production npm start
 - [Panduan Deployment (`docs/DEPLOYMENT.md`)](docs/DEPLOYMENT.md): deploy single-service VPS (Nginx/Cloudflare), Vercel serverless, dan verifikasi pasca-deploy.
 - [Glossary (`docs/GLOSSARY.md`)](docs/GLOSSARY.md): daftar istilah statistik dan teknis PODES/IKG.
 - [Logbook PKL September 2025 (`docs/LOGBOOK_SEPTEMBER_FULLSTACK_2025.md`)](docs/LOGBOOK_SEPTEMBER_FULLSTACK_2025.md): arsip catatan pengembangan fase awal.
+
+## Lisensi & Atribusi Data
+
+- Kode sumber aplikasi berlisensi [MIT](LICENSE) (`Copyright (c) 2025-2026 Tim PKL BPS Kota Batu`).
+- Dataset statistik PODES/IKG 2024 dan logo institusi adalah milik Badan Pusat Statistik (BPS) Kota Batu dan tidak termasuk dalam lisensi MIT. Penggunaan ulang data wajib mencantumkan sumber resmi BPS Kota Batu.
