@@ -1,5 +1,7 @@
 # 📋 Logbook Kegiatan Pengembangan Fullstack Website PODES 2024
 
+> **Arsip historis (September 2025):** Dokumen ini mencatat tahap awal pengembangan saat PKL (termasuk penggunaan stack awal seperti ApexCharts, ECharts, dan XLSX). Untuk arsitektur, dependensi, dan dokumentasi terbaru, lihat [README](../README.md) dan [Arsitektur Aplikasi](ARCHITECTURE.md).
+
 **Periode**: 17 September 2025 - 29 September 2025  
 **Proyek**: Dashboard Interaktif Potensi Desa Kota Batu - Fullstack Web Application  
 **Tech Stack**: React + Vite (Frontend) | Express.js + Node.js (Backend)

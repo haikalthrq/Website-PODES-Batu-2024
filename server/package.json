@@ -1,6 +1,6 @@
 {
   "name": "podes-batu-server",
-  "version": "1.0.0",
+  "version": "2.2.0",
   "description": "Backend API for PODES Batu 2024 Dashboard",
   "main": "server.js",
   "scripts": {

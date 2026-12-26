@@ -1,463 +1,263 @@
-# 🚀 API Documentation
+# Dokumentasi API PODES Kota Batu 2024
 
-> **Backend API endpoints untuk Dashboard PODES Kota Batu 2024**
+Referensi endpoint HTTP JSON yang dipakai oleh frontend Dashboard PODES Kota Batu 2024. Semua logika filter, agregasi KPI, peringkat, perbandingan, dan metadata dijalankan oleh `shared/podesEngine.js` dari katalog `shared/podesCatalog.json`.
 
-## 🌐 Base URL
-```
-Development: http://localhost:5000/api
-Production: https://your-domain.com/api
-```
+Backend tersedia dalam dua runtime dengan kontrak respons yang sama:
 
-## 📊 Available Endpoints
+- Express (`server/server.js`), default pada `http://localhost:5001/api`.
+- Serverless Vercel (`api/`), memakai handler di `api/health.js` dan `api/villages/`.
+
+Saat development dengan Vite (`http://localhost:5173`), seluruh request ke `/api/*` diproksi otomatis ke `http://localhost:5001` (dapat diubah lewat `VITE_PROXY_TARGET`).
+
+## Header HTTP & Cache
+
+- Express (`server/controllers/villageController.js`) mengirim `Cache-Control: public, max-age=0, must-revalidate` bersama `ETag`. Client dan CDN memvalidasi ulang setiap request dan menerima `304 Not Modified` jika payload belum berubah.
+- Vercel serverless (`api/_lib/dataLoader.js`) mengirim `Cache-Control: public, max-age=0, s-maxage=60, must-revalidate`.
+- Express (`server/server.js`) menerapkan `helmet` dengan `Referrer-Policy: strict-origin-when-cross-origin` dan `Cross-Origin-Resource-Policy: cross-origin`, `compression`, serta `cors` (mengizinkan semua origin kecuali `CORS_ORIGIN` disetel sebagai daftar origin dipisah koma).
+- Semua endpoint bersifat publik dan hanya menerima method `GET` (dan `OPTIONS` untuk preflight CORS).
+
+## Endpoint
 
 ### 1. Health Check
+
 ```http
-GET /health
+GET /api/health
 ```
 
-**Description**: Check if server is running
-**Authentication**: None required
+Memastikan server aktif dan dataset berhasil dimuat ke memori.
 
-**Response**:
+Contoh respons `200 OK`:
+
 ```json
 {
   "status": "OK",
-  "message": "Server is running",
-  "timestamp": "2024-01-01T10:00:00Z"
+  "message": "PODES Kota Batu 2024 API Server is running",
+  "timestamp": "2026-01-15T08:00:00.000Z",
+  "dataCount": 24
 }
 ```
 
----
+Pada handler serverless `api/health.js`, pesan berbunyi `"PODES Kota Batu 2024 API is running"` dengan struktur field yang sama.
 
-### 2. Get All Villages
+### 2. Ambil Data Desa / Kelurahan
+
 ```http
-GET /villages
+GET /api/villages
 ```
 
-**Description**: Retrieve all village/kelurahan data
-**Authentication**: None required
+Mengembalikan daftar desa/kelurahan (total 24 wilayah di Kota Batu) beserta hasil hitung opsional ketika parameter `indicator` diberikan.
 
-**Response**:
+Parameter query (semua opsional):
+
+| Parameter | Contoh | Keterangan |
+| :--- | :--- | :--- |
+| `kecamatan` | `BATU` | Filter per kecamatan (`BATU`, `BUMIAJI`, `JUNREJO`). Nilai `Semua Kecamatan` mengembalikan seluruh wilayah. |
+| `desa` | `ORO-ORO OMBO,SISIR` | Filter satu atau beberapa `nama_desa` dipisah koma. Nilai `Semua Desa/Kelurahan` mengabaikan filter desa. |
+| `category` | `Pendidikan` | Disimpan di field `filters` respons sebagai konteks permintaan. |
+| `indicator` | `jumlah_sd` atau `sd` | Menerima `dataKey` maupun `key` katalog. Jika diisi selain `Semua`, respons menyertakan `indicatorType`, `kpis`, serta `rankingData` (kuantitatif, maks. 10 teratas) atau `chartData` (kualitatif). |
+
+Contoh respons `200 OK` untuk `GET /api/villages?kecamatan=BATU&indicator=ikg_total`:
+
 ```json
 {
   "success": true,
   "data": [
     {
-      "kode_desa": "3571010001",
-      "nama_desa": "SONGGOKERTO",
+      "id_desa": 3579010001,
+      "nama_desa": "ORO-ORO OMBO",
       "nama_kecamatan": "BATU",
-      "jumlah_penduduk": 12345,
-      "jumlah_kk": 3456,
-      "jumlah_tk": 2,
-      "jumlah_sd": 3,
+      "jumlah_tk": 5,
+      "jumlah_sd": 4,
       "jumlah_smp": 1,
-      "jumlah_sma": 1,
-      "jumlah_puskesmas": 1,
-      "jumlah_rs": 0,
-      "kekuatan_sinyal": "Sangat Kuat",
-      "jenis_sinyal_internet": "5G/4G/LTE",
-      "status_penerangan_jalan_surya": "Ada",
-      "status_penerangan_jalan_utama": "Ada, sebagian besar",
-      "jumlah_bts": 3,
-      // ... more fields
+      "jumlah_sma": 2,
+      "total_fasilitas_pendidikan": 12,
+      "ikg_total": 24.3
     }
   ],
-  "metadata": {
-    "total": 24,
-    "kecamatan": ["BATU", "BUMIAJI", "JUNREJO"],
-    "source": "BPS Kota Batu 2024"
-  }
+  "count": 8,
+  "filters": {
+    "kecamatan": "BATU",
+    "indicator": "ikg_total"
+  },
+  "kpis": {
+    "type": "quantitative",
+    "aggregation": "average",
+    "total": 84.72,
+    "average": 21.18,
+    "max": 28.96,
+    "min": 13.47,
+    "count": 8,
+    "validCount": 4,
+    "missingCount": 4,
+    "topVillage": {
+      "name": "SUMBEREJO",
+      "kecamatan": "BATU",
+      "value": 28.96
+    },
+    "lowestVillage": {
+      "name": "PESANGGRAHAN",
+      "kecamatan": "BATU",
+      "value": 13.47
+    }
+  },
+  "rankingData": [
+    {
+      "nama_desa": "SUMBEREJO",
+      "nama_kecamatan": "BATU",
+      "value": 28.96
+    }
+  ],
+  "chartData": null,
+  "indicatorType": "quantitative"
 }
 ```
 
-**Status Codes**:
-- `200` - Success
-- `500` - Server error
+Pada indikator IKG, 5 kelurahan (`TEMAS`, `SISIR`, `NGAGLIK`, `SONGGOKERTO`, `DADAPREJO`) tidak memiliki skor. `calculateKPIs` dan `generateRankingData` mengecualikan nilai kosong dari `average`, `min`, `max`, dan peringkat, lalu melaporkan jumlahnya melalui `validCount` dan `missingCount`.
 
----
+Untuk rincian lengkap seluruh 43 field dataset, lihat [Data Schema](DATA_SCHEMA.md).
 
-### 3. Get Village by ID
+### 3. Bandingkan Antar Desa
+
 ```http
-GET /villages/:id
+GET /api/villages/compare?ids=3579010001,3579010002
 ```
 
-**Description**: Get specific village data by kode_desa
-**Authentication**: None required
+Membandingkan minimal 2 wilayah berdasarkan `id_desa` numerik (10 digit kode BPS).
 
-**Parameters**:
-- `id` (string): Village code (kode_desa)
+Parameter query:
 
-**Example**:
-```http
-GET /villages/3571010001
-```
+| Parameter | Wajib | Keterangan |
+| :--- | :--- | :--- |
+| `ids` | Ya | Minimal 2 `id_desa` numerik dipisahkan koma, misalnya `3579010001,3579030009`. |
 
-**Response**:
+Contoh respons `200 OK`:
+
 ```json
 {
   "success": true,
-  "data": {
-    "kode_desa": "3571010001",
-    "nama_desa": "SONGGOKERTO",
-    "nama_kecamatan": "BATU",
-    // ... complete village data
-  }
-}
-```
-
-**Status Codes**:
-- `200` - Success
-- `404` - Village not found
-- `500` - Server error
-
----
-
-### 4. Compare Villages
-```http
-POST /villages/compare
-```
-
-**Description**: Compare data between multiple villages
-**Authentication**: None required
-**Content-Type**: application/json
-
-**Request Body**:
-```json
-{
-  "villages": ["3571010001", "3571010002", "3571020001"],
-  "indicators": ["jumlah_penduduk", "jumlah_tk", "jumlah_sd"]
-}
-```
-
-**Response**:
-```json
-{
-  "success": true,
-  "data": {
-    "comparison": [
-      {
-        "kode_desa": "3571010001",
-        "nama_desa": "SONGGOKERTO",
-        "indicators": {
-          "jumlah_penduduk": 12345,
-          "jumlah_tk": 2,
-          "jumlah_sd": 3
+  "data": [
+    { "id_desa": 3579010001, "nama_desa": "ORO-ORO OMBO", "nama_kecamatan": "BATU" },
+    { "id_desa": 3579010002, "nama_desa": "TEMAS", "nama_kecamatan": "BATU" }
+  ],
+  "count": 2,
+  "requestedIds": [3579010001, 3579010002],
+  "analysis": {
+    "Pendidikan": {
+      "jumlah_tk": {
+        "label": "Jumlah TK",
+        "type": "quantitative",
+        "values": [
+          { "desa": "ORO-ORO OMBO", "kecamatan": "BATU", "value": 5 },
+          { "desa": "TEMAS", "kecamatan": "BATU", "value": 5 }
+        ],
+        "summary": {
+          "type": "quantitative",
+          "aggregation": "sum",
+          "total": 10,
+          "average": 5,
+          "max": 5,
+          "min": 5,
+          "count": 2,
+          "validCount": 2,
+          "missingCount": 0
         }
-      },
-      // ... other villages
-    ],
-    "summary": {
-      "highest": {
-        "jumlah_penduduk": {"village": "SONGGOKERTO", "value": 12345}
-      },
-      "lowest": {
-        "jumlah_penduduk": {"village": "TEMAS", "value": 8900}
       }
     }
   }
 }
 ```
 
-**Status Codes**:
-- `200` - Success
-- `400` - Invalid request body
-- `500` - Server error
+Indikator yang masuk ke objek `analysis` adalah indikator dengan `inComparison: true` di `shared/podesCatalog.json` (saat ini 28 indikator dari 5 kategori).
 
----
+Kode status:
 
-### 5. Get Statistics
+- `200`: data perbandingan tersedia.
+- `400`: parameter `ids` kosong atau berisi kurang dari 2 angka valid.
+- `404`: tidak ada `id_desa` yang cocok dengan dataset.
+
+### 4. Metadata & Katalog Indikator
+
 ```http
-GET /statistics
+GET /api/villages/metadata
 ```
 
-**Description**: Get summary statistics for dashboard KPIs
-**Authentication**: None required
+Mengembalikan daftar kecamatan, daftar desa, peta indikator analisis per kategori (`inAnalysis: true`, 25 indikator), seluruh isi `shared/podesCatalog.json`, array lengkap `villages`, dan daftar unik seluruh 43 `dataFields`.
 
-**Response**:
+Ringkasan bentuk respons `200 OK`:
+
 ```json
 {
   "success": true,
   "data": {
-    "totals": {
-      "desa": 24,
-      "kecamatan": 3,
-      "penduduk": 234567,
-      "kk": 67890
+    "totalVillages": 24,
+    "totalKecamatan": 3,
+    "kecamatans": ["Semua Kecamatan", "BATU", "BUMIAJI", "JUNREJO"],
+    "desas": ["BEJI", "BULUKERTO", "..."],
+    "categoryIndicators": {
+      "Pendidikan": {
+        "jumlah_tk": "Jumlah TK",
+        "jumlah_sd": "Jumlah SD/Sederajat",
+        "jumlah_smp": "Jumlah SMP/Sederajat",
+        "jumlah_sma": "Jumlah SMA/Sederajat"
+      }
     },
-    "education": {
-      "total_tk": 48,
-      "total_sd": 72,
-      "total_smp": 24,
-      "total_sma": 24
-    },
-    "health": {
-      "total_puskesmas": 12,
-      "total_rs": 3
-    },
-    "infrastructure": {
-      "villages_with_strong_signal": 16,
-      "villages_with_5g": 24,
-      "villages_with_solar_lighting": 17
-    }
+    "categories": [
+      "Pendidikan",
+      "Kesehatan",
+      "Infrastruktur & Konektivitas",
+      "Lingkungan & Kebencanaan",
+      "Indeks Kesulitan Geografis (IKG)"
+    ],
+    "catalog": { "...": "isi lengkap shared/podesCatalog.json" },
+    "villages": [],
+    "dataFields": ["id_desa", "nama_desa", "..."]
   }
 }
 ```
 
----
+## Format Error
 
-### 6. Filter Villages
-```http
-GET /villages/filter
-```
+Error dari Express dan serverless mengembalikan JSON datar:
 
-**Description**: Filter villages by various criteria
-**Authentication**: None required
-
-**Query Parameters**:
-- `kecamatan` (string, optional): Filter by kecamatan name
-- `min_population` (number, optional): Minimum population
-- `max_population` (number, optional): Maximum population
-- `has_hospital` (boolean, optional): Villages with hospital
-- `signal_quality` (string, optional): Signal quality level
-
-**Example**:
-```http
-GET /villages/filter?kecamatan=BATU&min_population=5000&signal_quality=Sangat Kuat
-```
-
-**Response**: Same structure as GET /villages but filtered
-
----
-
-## 🔧 Request/Response Format
-
-### Standard Success Response
-```json
-{
-  "success": true,
-  "data": { /* actual data */ },
-  "metadata": { /* optional metadata */ }
-}
-```
-
-### Standard Error Response
 ```json
 {
   "success": false,
-  "error": {
-    "code": "ERROR_CODE",
-    "message": "Human readable error message",
-    "details": "Additional error details"
-  }
+  "error": "Not Found",
+  "message": "Route /api/unknown not found"
 }
 ```
 
-## 🚨 Error Codes
+Pada `NODE_ENV=production`, error tak tertangani (`500`) menyembunyikan detail internal dan mengirim `"Something went wrong"`.
 
-| Code | Status | Description |
-|------|--------|-------------|
-| `VILLAGE_NOT_FOUND` | 404 | Village with specified ID not found |
-| `INVALID_REQUEST` | 400 | Request body or parameters invalid |
-| `SERVER_ERROR` | 500 | Internal server error |
-| `DATA_NOT_AVAILABLE` | 503 | Data temporarily unavailable |
+## Aset Statis GeoJSON
 
-## 📊 Data Schema
-
-### Village Object
-```typescript
-interface Village {
-  // Basic Info
-  kode_desa: string;           // Village code
-  nama_desa: string;           // Village name  
-  nama_kecamatan: string;      // District name
-  
-  // Demographics
-  jumlah_penduduk: number;     // Population count
-  jumlah_kk: number;           // Number of households
-  
-  // Education Facilities
-  jumlah_tk: number;           // Kindergartens
-  jumlah_sd: number;           // Elementary schools
-  jumlah_smp: number;          // Junior high schools
-  jumlah_sma: number;          // Senior high schools
-  
-  // Health Facilities  
-  jumlah_puskesmas: number;    // Community health centers
-  jumlah_rs: number;           // Hospitals
-  
-  // Infrastructure
-  kekuatan_sinyal: string;           // "Sangat Kuat" | "Kuat" | "Sedang" | "Lemah"
-  jenis_sinyal_internet: string;     // "5G/4G/LTE" | "3G" | "2G"
-  status_penerangan_jalan_surya: string;  // "Ada" | "Tidak Ada"  
-  status_penerangan_jalan_utama: string;  // "Ada, sebagian besar" | "Ada, sebagian kecil"
-  jumlah_bts: number;                // Number of BTS towers
-  
-  // Environment (if available)
-  // ... additional fields
-}
-```
-
-## 🔌 Frontend Integration
-
-### Using with Axios
-```javascript
-import axios from 'axios';
-
-const API_BASE = 'http://localhost:5000/api';
-
-// Get all villages
-const getAllVillages = async () => {
-  try {
-    const response = await axios.get(`${API_BASE}/villages`);
-    return response.data;
-  } catch (error) {
-    console.error('API Error:', error);
-    throw error;
-  }
-};
-
-// Compare villages
-const compareVillages = async (villageIds, indicators) => {
-  try {
-    const response = await axios.post(`${API_BASE}/villages/compare`, {
-      villages: villageIds,
-      indicators: indicators
-    });
-    return response.data;
-  } catch (error) {
-    console.error('Comparison Error:', error);
-    throw error;
-  }
-};
-```
-
-### Using with Fetch
-```javascript
-// Get statistics
-const getStatistics = async () => {
-  try {
-    const response = await fetch('http://localhost:5000/api/statistics');
-    
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    
-    const data = await response.json();
-    return data;
-  } catch (error) {
-    console.error('Fetch error:', error);
-    throw error;
-  }
-};
-```
-
-## 🗺️ Static GeoJSON Data
-
-### GeoJSON File
 ```http
 GET /kelurahan.geojson
 ```
 
-**Description**: Village/kelurahan boundary data for mapping
-**Location**: `/client/public/kelurahan.geojson`
-**Format**: GeoJSON FeatureCollection
-**Size**: ~3.2 MB (66,171 lines)
+Disajikan dari `client/public/kelurahan.geojson` (salinan identik juga tersimpan di `server/data/kelurahan.geojson` untuk eksplorasi notebook).
 
-**Structure**:
-```json
-{
-  "type": "FeatureCollection",
-  "features": [
-    {
-      "type": "Feature",
-      "properties": {
-        "kd_propinsi": "35",
-        "kd_dati2": "79",
-        "kd_kecamatan": "002",
-        "kd_kelurahan": "009",
-        "nm_kelurahan": "Sumberbrantas"
-      },
-      "geometry": {
-        "type": "MultiPolygon",
-        "coordinates": [[[
-          [112.58182, -7.75116, 0.0],
-          [112.58194, -7.75127, 0.0]
-          // ... more coordinates
-        ]]]
-      }
-    }
-    // ... 23 more villages
-  ]
-}
-```
+- Ukuran: `1,711,269` bytes (`1.63 MB`), `66,171` baris, 24 fitur `MultiPolygon` dalam sistem koordinat WGS84 (`EPSG:4326`).
+- Properti pencocokan nama: `properties.nm_kelurahan` dicocokkan terhadap `nama_desa` setelah normalisasi huruf besar dan penghapusan spasi lewat `normalizeName()`.
+- Cache produksi Express: `Cache-Control: public, max-age=300, must-revalidate` dengan `ETag`.
 
-**Usage in Frontend**:
-```javascript
-// Fetch GeoJSON for mapping
-const response = await fetch('/kelurahan.geojson');
-const geoData = await response.json();
+## Pemakaian di Frontend
 
-// Use with React Leaflet
-<GeoJSON data={geoData} style={styleFunction} />
-```
+Frontend mengakses API melalui `client/src/services/api.js` (`podesService`) yang memakai Axios dengan base URL `import.meta.env.VITE_API_BASE_URL || '/api'`, timeout 12 detik, cache in-memory 5 menit, dan deduplikasi request yang sedang berjalan (`inflightStore`):
 
-**Important Notes**:
-- Contains boundary polygons for all 24 desa/kelurahan in Kota Batu
-- Property `nm_kelurahan` must be matched with PODES data `nama_desa`
-- Use `normalizeDesaName()` for name matching (handles spacing differences)
-- Coordinate system: WGS84 (EPSG:4326)
+- `podesService.getAllVillages(params, { force })`
+- `podesService.getVillagesComparison(ids, { force })`
+- `podesService.getMetadata({ force })`
+- `podesService.getGeoJson({ force })`
+- `podesService.healthCheck({ signal })`
+- `podesService.clearCache()`
 
-## 🧪 Testing API
+## Uji Cepat dengan curl
 
-### Using curl
 ```bash
-# Health check
-curl http://localhost:5000/api/health
-
-# Get all villages
-curl http://localhost:5000/api/villages
-
-# Get specific village
-curl http://localhost:5000/api/villages/3571010001
-
-# Compare villages
-curl -X POST http://localhost:5000/api/villages/compare \
-  -H "Content-Type: application/json" \
-  -d '{
-    "villages": ["3571010001", "3571010002"],
-    "indicators": ["jumlah_penduduk", "jumlah_tk"]
-  }'
-
-# Get GeoJSON
-curl http://localhost:3000/kelurahan.geojson
+curl http://localhost:5001/api/health
+curl "http://localhost:5001/api/villages?kecamatan=BUMIAJI&indicator=ikg_total"
+curl "http://localhost:5001/api/villages/compare?ids=3579010001,3579030009"
+curl http://localhost:5001/api/villages/metadata
+curl -I http://localhost:5173/kelurahan.geojson
 ```
-
-### Using Postman
-1. Import endpoints into Postman collection
-2. Set base URL as environment variable
-3. Test each endpoint with sample data
-4. Verify response schemas
-
-## 📈 Performance Notes
-
-- **Caching**: Data is cached in memory for better performance
-- **Response Time**: Typical response time < 100ms for village data
-- **Rate Limiting**: No rate limiting currently implemented
-- **Pagination**: Not implemented (24 villages total, small dataset)
-
-## 🔒 Security Considerations
-
-- **CORS**: Enabled for development, configure for production
-- **Input Validation**: Basic validation on POST endpoints
-- **No Authentication**: Currently public API, add auth for production
-- **Sanitization**: Data is sanitized before sending responses
-
----
-
-**💡 Tips for Frontend Developers**
-
-1. **Error Handling**: Always wrap API calls in try-catch
-2. **Loading States**: Show loading indicators during API calls
-3. **Caching**: Consider caching responses for better UX
-4. **Type Safety**: Use TypeScript interfaces for better development experience
-5. **Testing**: Mock API responses for component testing

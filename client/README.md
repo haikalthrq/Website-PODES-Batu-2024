@@ -1,12 +1,27 @@
-# React + Vite
+# Frontend Client (`client/`)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Aplikasi frontend React 19 + Vite 7 untuk Dashboard PODES Kota Batu 2024. Paket ini membaca katalog indikator bersama dari `../shared/podesCatalog.json` melalui alias `@shared`.
 
-Currently, two official plugins are available:
+## Perintah Utama
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Jalankan dari folder `client/` (atau dari root repo dengan prefix `npm --prefix client`):
 
-## Expanding the ESLint configuration
+```bash
+npm install      # Instal dependensi frontend
+npm run dev      # Jalankan Vite dev server di http://localhost:5173 (proxy /api -> :5001)
+npm run lint     # Jalankan ESLint (eslint.config.js)
+npm run build    # Bangun bundle produksi ke client/dist/
+npm run preview  # Tinjau hasil build client/dist/ secara lokal
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Ringkasan Direktori `src/`
+
+- `assets/bps-logo.svg`: logo resmi BPS yang di-hash Vite ke `dist/assets/bps-logo-*.svg`.
+- `config/catalog.js`: adaptor katalog dari `@shared/podesCatalog.json`.
+- `services/api.js`: klien Axios (`/api`) dengan cache in-memory 5 menit dan deduplikasi request.
+- `theme/`: tema MUI v7 BPS Kota Batu (`theme.js`) dan palet warna sadar polaritas (`chartPalette.js`).
+- `pages/`: `Dashboard.jsx` (beranda) dan `AnalysisPage.jsx` (analisis, perbandingan, tabel, peta).
+- `components/`: komponen UI, grafik Recharts (`charts/`), tabel (`table/FullDataTable/`), accordion, dan peta Leaflet (`GeospatialMap.jsx`).
+- `utils/`: analitik indikator null-safe (`indicatorAnalytics.js`), pengurutan tabel (`tableUtils.js`), dan ekspor CSV UTF-8 BOM (`exporters.js`).
+
+Untuk dokumentasi lengkap proyek, lihat [README utama](../README.md) dan folder [docs/](../docs/ARCHITECTURE.md).

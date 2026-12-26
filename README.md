@@ -1,103 +1,109 @@
 # Dashboard PODES Kota Batu 2024
 
-Portal web interaktif untuk analisis, perbandingan antar wilayah, dan pemetaan geospasial data **Potensi Desa (PODES) 2024** milik **Badan Pusat Statistik (BPS) Kota Batu**.
+Portal web untuk analisis data, perbandingan antar wilayah, dan pemetaan geospasial hasil Pendataan Potensi Desa (PODES) 2024 dan Indeks Kesulitan Geografis (IKG) 2024 milik Badan Pusat Statistik (BPS) Kota Batu.
 
 ## Fitur Utama
 
-- **Beranda Analitik Langsung**: Ringkasan data real-time Kota Batu (24 desa/kelurahan di 3 kecamatan), grafik sebaran fasilitas per kecamatan, dan pintasan langsung untuk 5 kategori (Pendidikan, Kesehatan, Infrastruktur & Konektivitas, Lingkungan & Kebencanaan, dan Indeks Kesulitan Geografis/IKG).
-- **Analisis Indikator Terpadu**: Satu mesin visualisasi generik berbasis katalog tunggal (`shared/podesCatalog.json`) yang menangani indikator **kuantitatif** (akumulasi maupun indeks rata-rata seperti IKG dengan null-safety untuk 5 kelurahan) dan **kualitatif** secara seragam (peringkat desa, distribusi per kecamatan, proporsi kategori, statistik kunci, rincian desa, serta unduh grafik PNG/JPG).
-- **Perbandingan Antar Desa**: Bandingkan hingga 5 desa dan 2–5 indikator secara berdampingan (grafik batang berkelompok untuk indikator kuantitatif + matriks perbandingan lengkap dengan ekspor CSV).
-- **Tabel Data Lengkap**: Pencarian instan desa/kecamatan, pengurutan 3-tahap per kolom, header & kolom desa sticky, aksesibilitas keyboard, dan ekspor CSV siap buka di Microsoft Excel (UTF-8 BOM).
-- **Peta Geospasial Choropleth**: Visualisasi interaktif 36 indikator (termasuk 4 indikator IKG dan Total Fasilitas Pendidikan) pada poligon 24 desa/kelurahan dengan 4 pilihan peta dasar Esri (Topografi, Jalan, Kanvas Minimalis, Satelit), skala warna dinamis sadar-polaritas, legenda otomatis (membedakan nilai `0` vs `N/A`), tooltip hover, dan panel detail desa saat diklik.
+- **Beranda Ringkasan Kota Batu**: Menampilkan ringkasan langsung dari 24 desa/kelurahan di 3 kecamatan (`261` satuan pendidikan, `11` fasilitas kesehatan, `55` menara BTS, persentase sinyal sangat kuat), grafik batang per kecamatan, dan navigasi ke 5 kategori indikator.
+- **Analisis Indikator Terpadu**: Seluruh 5 kategori (Pendidikan, Kesehatan, Infrastruktur & Konektivitas, Lingkungan & Kebencanaan, dan IKG) memakai satu katalog (`shared/podesCatalog.json`) dan satu tampilan generik (`UnifiedIndicatorView`) untuk indikator kuantitatif (akumulasi maupun rata-rata indeks dengan null-safety bagi 5 kelurahan) serta indikator kualitatif, lengkap dengan unduh grafik PNG/JPG.
+- **Perbandingan Antar Desa**: Membandingkan hingga 5 desa dan 2-5 indikator dalam satu kategori (grafik batang berkelompok untuk indikator kuantitatif dan matriks perbandingan dengan ekspor CSV).
+- **Tabel Data Lengkap**: Pencarian desa/kecamatan, pengurutan 3 tahap per kolom, header dan kolom desa sticky, serta ekspor CSV UTF-8 BOM untuk Microsoft Excel.
+- **Peta Geospasial Choropleth**: Memetakan 36 indikator pada 24 poligon wilayah (`kelurahan.geojson`) dengan 4 peta dasar Esri (Topografi, Jalan, Kanvas Minimalis, Satelit), batas kelas warna dinamis sadar polaritas, legenda otomatis yang membedakan nilai `0` dan `N/A`, tooltip hover, serta panel detail desa saat diklik.
 
-## Arsitektur & Struktur Project
+## Struktur Project
 
 ```text
 Website-PODES-Batu-2024/
 ├── shared/
-│   ├── podesCatalog.json         # Single source of truth: wilayah, 5 kategori, 36 indikator, polaritas
-│   └── podesEngine.js            # Engine filter, KPI null-safe, ranking, perbandingan & metadata bersama
-├── server/                       # Backend Express.js (port 5001)
+│   ├── podesCatalog.json         # Katalog wilayah, 5 kategori, 36 indikator, basemap Esri
+│   └── podesEngine.js            # Filter, KPI null-safe, ranking, perbandingan, dan metadata
+├── server/                       # Backend Express 4 (default port 5001)
 │   ├── controllers/villageController.js
 │   ├── routes/villages.js
-│   ├── data/                     # Dataset PODES 2024 JSON (43 field + IKG), GeoJSON, dan CSV mentah
-│   └── server.js                 # Express API + optional static serving client/dist di produksi
+│   ├── data/                     # data_podes_2024.json, kelurahan.geojson, CSV mentah
+│   ├── .env.example
+│   └── server.js                 # API + static serving client/dist saat NODE_ENV=production
 ├── api/                          # Handler serverless Vercel (memakai shared/podesEngine.js)
 │   ├── _lib/dataLoader.js
 │   ├── data/data_podes_2024.json
 │   ├── health.js
 │   └── villages/                 # index.js, compare.js, metadata.js
-├── client/                       # Frontend React 19 + Vite 7 + MUI v7 + Recharts + Leaflet
-│   ├── public/                   # kelurahan.geojson
+├── client/                       # Frontend React 19 + Vite 7 + MUI v7 + Recharts 3 + Leaflet 5
+│   ├── .env.example
+│   ├── public/kelurahan.geojson
 │   └── src/
-│       ├── assets/               # bps-logo.svg (content-hashed oleh Vite)
+│       ├── assets/bps-logo.svg   # Logo resmi BPS (content-hashed oleh Vite saat build)
 │       ├── config/catalog.js     # Adaptor katalog klien dari @shared/podesCatalog.json
-│       ├── theme/                # Tema resmi BPS Kota Batu (MUI v7) & palet semantik sadar-polaritas
-│       ├── services/api.js       # Klien Axios dengan cache in-memory & deduplikasi request
+│       ├── theme/                # Tema BPS Kota Batu (MUI v7) & palet sadar polaritas
+│       ├── services/api.js       # Klien Axios dengan cache in-memory 5 menit & deduplikasi
 │       ├── utils/                # Analitik indikator, utilitas sort tabel, ekspor CSV
 │       ├── hooks/                # useComparisonData
-│       ├── components/           # AppHeader, FilterSidebar, charts/, accordion/, table/, GeospatialMap
+│       ├── components/           # Header, Footer, FilterSidebar, charts/, accordion/, table/, GeospatialMap
 │       └── pages/                # Dashboard.jsx & AnalysisPage.jsx (lazy-loaded)
-├── docs/                         # Dokumentasi arsitektur, API, dan deployment
-└── notebooks/                    # Eksplorasi geospasial awal (Python/Folium)
+├── docs/                         # Dokumentasi teknis dan deployment
+└── notebooks/geospatial.ipynb    # Eksplorasi geospasial awal (Python/Folium)
 ```
 
 ## Tech Stack
 
-- **Frontend**: React 19, Vite 7, Material-UI (MUI) v7, Recharts, React Leaflet 5 + Leaflet, Axios, `html2canvas` (lazy-loaded saat unduh grafik).
+- **Frontend**: React 19, Vite 7, Material-UI (MUI) v7, Recharts 3, React Leaflet 5 + Leaflet, Axios, `html2canvas` (dimuat saat tombol unduh grafik diklik).
 - **Backend**: Node.js, Express 4, Helmet, CORS, Compression, Morgan.
-- **Konfigurasi**: Single source of truth di `shared/podesCatalog.json` untuk frontend, Express server, dan serverless Vercel API.
+- **Konfigurasi Bersama**: `shared/podesCatalog.json` dan `shared/podesEngine.js` dipakai oleh Express server, handler serverless Vercel, dan frontend Vite (`@shared`).
 
 ## Quick Start
 
 ### Prasyarat
-- Node.js v18+ & npm
+
+- Node.js `20.19+` atau `22.12+` (syarat Vite 7) dan npm.
 
 ### 1. Instalasi Dependensi
+
 ```bash
 npm run install:all
 ```
 
 ### 2. Menjalankan Mode Development
+
 Jalankan backend dan frontend di dua terminal terpisah:
 
 ```bash
-# Terminal 1 — Backend API (http://localhost:5001)
+# Terminal 1: Backend Express API (http://localhost:5001)
 npm run dev:server
 
-# Terminal 2 — Frontend Vite (http://localhost:5173, otomatis proxy /api -> :5001)
+# Terminal 2: Frontend Vite (http://localhost:5173, otomatis proxy /api -> :5001)
 npm run dev:client
 ```
 
-### 3. Build & Lint Produksi
+### 3. Lint, Build, dan Uji Produksi
+
 ```bash
 npm run lint
 npm run build
+NODE_ENV=production npm start
 ```
 
 ## Endpoint API
 
 | Method | Endpoint | Keterangan |
 | :--- | :--- | :--- |
-| `GET` | `/api/health` | Status kesehatan server & jumlah data desa |
+| `GET` | `/api/health` | Status server dan jumlah record desa (`24`) |
 | `GET` | `/api/villages` | Data desa dengan query opsional `kecamatan`, `desa`, `category`, `indicator` |
 | `GET` | `/api/villages/compare?ids=id1,id2` | Perbandingan minimal 2 desa berdasarkan `id_desa` |
-| `GET` | `/api/villages/metadata` | Daftar kecamatan, desa, katalog indikator, dan struktur field |
+| `GET` | `/api/villages/metadata` | Daftar kecamatan, desa, katalog indikator, dan 43 field dataset |
 
 ## Variabel Lingkungan
 
-- **Client** (`client/.env`, lihat `client/.env.example`):
-  - `VITE_API_BASE_URL` (opsional, default `/api` — diproksi otomatis oleh Vite saat development).
-- **Server** (`server/.env`):
-  - `PORT` (default `5001`)
-  - `HOST` (opsional, misalnya `127.0.0.1` saat dijalankan di belakang reverse proxy)
-  - `CORS_ORIGIN` (opsional, daftar origin dipisahkan koma)
-  - `NODE_ENV=production` (mengaktifkan penyajian otomatis static build `client/dist` bila tersedia).
+- **Client** (`client/.env.example`): `VITE_API_BASE_URL` (default `/api`), `VITE_PROXY_TARGET` (default `http://localhost:5001`).
+- **Server** (`server/.env.example`): `PORT` (default `5001`), `HOST` (opsional, misalnya `127.0.0.1`), `CORS_ORIGIN` (opsional, dipisah koma), `NODE_ENV=production` (menyajikan `client/dist/` otomatis), `PODES_DATA_PATH` (opsional).
 
-## Dokumentasi Tambahan
+## Dokumentasi
 
-- [Data Schema (`docs/DATA_SCHEMA.md`)](docs/DATA_SCHEMA.md) — struktur 43 field dataset PODES 2024 + cakupan IKG 19 desa
-- [Glossary (`docs/GLOSSARY.md`)](docs/GLOSSARY.md) — daftar istilah teknis & statistik PODES/IKG
-- [API Documentation (`docs/API.md`)](docs/API.md) — referensi endpoint backend
-- [Architecture (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md) — arsitektur sistem
-- [Deployment (`docs/DEPLOYMENT.md`)](docs/DEPLOYMENT.md) — panduan deployment produksi
+- [Data Schema (`docs/DATA_SCHEMA.md`)](docs/DATA_SCHEMA.md): struktur 43 field dataset PODES 2024 dan cakupan IKG 19 desa.
+- [Katalog Indikator (`docs/CATALOG_REGISTRY.md`)](docs/CATALOG_REGISTRY.md): skema `shared/podesCatalog.json`, polaritas, dan cara menambah indikator.
+- [Dokumentasi API (`docs/API.md`)](docs/API.md): kontrak endpoint, query, header cache, dan contoh `curl`.
+- [Arsitektur Aplikasi (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md): struktur modul, routing URL, visualisasi, dan batas cache produksi.
+- [Peta Geospasial (`docs/GEOSPATIAL_MAP.md`)](docs/GEOSPATIAL_MAP.md): 36 indikator peta, 4 basemap Esri, legenda dinamis, dan panel detail desa.
+- [Panduan Development (`docs/DEVELOPMENT.md`)](docs/DEVELOPMENT.md): setup lokal, script npm, dan pemecahan masalah umum.
+- [Panduan Deployment (`docs/DEPLOYMENT.md`)](docs/DEPLOYMENT.md): deploy single-service VPS (Nginx/Cloudflare), Vercel serverless, dan verifikasi pasca-deploy.
+- [Glossary (`docs/GLOSSARY.md`)](docs/GLOSSARY.md): daftar istilah statistik dan teknis PODES/IKG.
+- [Logbook PKL September 2025 (`docs/LOGBOOK_SEPTEMBER_FULLSTACK_2025.md`)](docs/LOGBOOK_SEPTEMBER_FULLSTACK_2025.md): arsip catatan pengembangan fase awal.

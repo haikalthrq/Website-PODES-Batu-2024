@@ -8,6 +8,7 @@ const path = require('path');
 
 const villageRoutes = require('./routes/villages');
 const { getPodesData, getCatalog } = require('../shared/podesEngine');
+const { version: APP_VERSION } = require('../package.json');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5001;
@@ -105,7 +106,7 @@ if (hasClientBuild) {
     const catalog = getCatalog();
     res.json({
       message: `PODES ${catalog.region.name} ${catalog.region.year} Dashboard API`,
-      version: '2.0.0',
+      version: APP_VERSION,
       endpoints: [
         'GET /api/health - Health check',
         'GET /api/villages - Get all villages with optional filtering',
