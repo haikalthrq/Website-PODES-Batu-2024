@@ -1,5 +1,33 @@
 # Dashboard PODES Kota Batu 2024
 
+[![Live Demo](https://img.shields.io/badge/Live_Demo-podesbatu.haikalathaya.cv-238636?style=for-the-badge)](https://podesbatu.haikalathaya.cv)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
+
+> **English Summary:** Interactive village-statistics and geospatial analytics portal covering **24 villages/urban wards**, **3 districts**, **5 categories**, and **36 indicators** from the 2024 Village Potential Statistics (PODES) & Geographic Difficulty Index (IKG) dataset for Kota Batu, Indonesia. Built with **React, Express, Leaflet, and Recharts** sharing a single indicator catalog (`shared/podesCatalog.json`) and calculation engine (`shared/podesEngine.js`) across frontend, Express server, and serverless handlers.
+>
+> **Context & Affiliation Notice:** Initially developed during my Data Science Internship at **Badan Pusat Statistik (BPS) Kota Batu** (Jul–Sep 2025). This live deployment (`podesbatu.haikalathaya.cv`) is a **personal portfolio demonstration** built on publicly released 2024 PODES/IKG data and is **not** an official public portal of BPS Kota Batu.
+
+## Live Preview
+
+<p align="center">
+  <img src="docs/assets/podes-home.png" alt="PODES Batu 2024 landing dashboard with live village KPI cards and kecamatan chart" width="100%">
+</p>
+<p align="center"><sub><strong>Home Summary Dashboard</strong> — Live aggregation across 24 villages/kelurahan (261 education facilities, 11 health facilities, 55 BTS towers).</sub></p>
+
+| Geospatial Choropleth Map | Indicator Analytics & Rankings |
+| :---: | :---: |
+| ![PODES Batu 2024 Choropleth Map](docs/assets/podes-map.png) | ![PODES Batu 2024 Analytics View](docs/assets/podes-analytics.png) |
+
+## Key Engineering Decisions & Individual Contribution
+
+- **Separating True Zeros (`0`) from Missing Data (`N/A`):** Statistical indicators distinguish real zero counts (e.g., *Kelurahan Temas* having `0` hospitals) from structurally unavailable indices (5 urban *kelurahan* with `N/A` IKG scores). `shared/podesEngine.js` and `QuantitativeIndicatorView.jsx` guard aggregations and rankings so missing values never distort averages or counts.
+- **Single Shared Catalog & Processing Engine:** Both the React client and backend/serverless endpoints import the exact same `shared/podesCatalog.json` and `shared/podesEngine.js`, preventing definition drift between UI filters, summary KPIs, and CSV exports.
+- **Verified Cross-Repository Contributions:** Built the frontend analytics UI, CSV-to-JSON data cleaning pipeline, and API contract alignment during the BPS Kota Batu internship, including IKG and education indicator integration PRs ([`QAmatAS/Backend-PODES#1`](https://github.com/QAmatAS/Backend-PODES/pull/1) and [`QAmatAS/Frontend-PODES#1`](https://github.com/QAmatAS/Frontend-PODES/pull/1), author-merged during internship collaboration).
+
+---
+
+## Dokumentasi Lengkap (Bahasa Indonesia)
+
 Portal web untuk analisis data, perbandingan antar wilayah, dan pemetaan geospasial hasil Pendataan Potensi Desa (PODES) 2024 dan Indeks Kesulitan Geografis (IKG) 2024 milik Badan Pusat Statistik (BPS) Kota Batu.
 
 ## Fitur Utama
